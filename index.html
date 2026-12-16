@@ -6,31 +6,85 @@
   <title>Chess</title>
   <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css">
   <style>
+    :root {
+      --dark: #769656;
+      --light: #eeeed2;
+      --border: #485A36;
+      --bg: #2f3a26;
+    }
     body {
       margin: 0;
       min-height: 100vh;
       display: flex;
       justify-content: center;
       align-items: center;
+      background: radial-gradient(ellipse at center,
+        color-mix(in srgb, var(--bg) 80%, white) 0%, var(--bg) 100%);
+      background-attachment: fixed;
+      transition: background 0.3s;
     }
     #board {
       width: 400px;
-      max-width: 95vw;
+      max-width: 90vw;
+      box-shadow: 0 0 0 10px var(--border), 0 12px 32px rgba(0, 0, 0, 0.45);
+      border-radius: 2px;
     }
-    /* Remove the yellow highlight outlines */
-    .highlight1-32417,
-    .highlight2-9c5d2 {
-      box-shadow: none !important;
+    /* Board colors */
+    .white-1e1d7 { background-color: var(--light); color: var(--dark); }
+    .black-3c85d { background-color: var(--dark); color: var(--light); }
+    .board-b72b1 { border: 2px solid var(--border); }
+    /* No yellow highlight outlines */
+    .highlight1-32417, .highlight2-9c5d2 { box-shadow: none !important; }
+
+    #palette {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 2px solid var(--border);
+      background: var(--light);
+      color: #222;
+      font: 14px system-ui, sans-serif;
     }
   </style>
 </head>
 <body>
+  <select id="palette" aria-label="Board colors"></select>
   <div id="board"></div>
 
   <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
   <script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
   <script>
+    const palettes = {
+      'Classic Tournament Sage': { dark: '#769656', light: '#eeeed2', border: '#485A36', bg: '#2f3a26' },
+      'Sage Frame':              { dark: '#769656', light: '#AEBF9D', border: '#485A36', bg: '#2b3322' },
+      'Dusk Mauve & Clay':       { dark: 'rgb(112, 102, 119)', light: 'rgb(204, 183, 174)', border: '#4a4252', bg: '#2d2833' },
+      'Soft Emerald':            { dark: 'rgb(111, 143, 114)', light: 'rgb(173, 189, 143)', border: '#3f5a42', bg: '#243127' },
+      'Sandcastle':              { dark: 'rgb(184, 139, 74)',  light: 'rgb(227, 193, 111)', border: '#6b4e24', bg: '#3a2c18' },
+      'Wheat':                   { dark: 'rgb(187, 190, 100)', light: 'rgb(234, 240, 206)', border: '#7a7d3a', bg: '#34361d' }
+    };
+
+    const select = document.getElementById('palette');
+    Object.keys(palettes).forEach(name => select.add(new Option(name, name)));
+
+    function applyPalette(name) {
+      const p = palettes[name] || palettes['Classic Tournament Sage'];
+      const root = document.documentElement.style;
+      root.setProperty('--dark', p.dark);
+      root.setProperty('--light', p.light);
+      root.setProperty('--border', p.border);
+      root.setProperty('--bg', p.bg);
+      select.value = name in palettes ? name : 'Classic Tournament Sage';
+      try { localStorage.setItem('palette', name); } catch (e) {}
+    }
+
+    let saved = null;
+    try { saved = localStorage.getItem('palette'); } catch (e) {}
+    applyPalette(saved);
+    select.addEventListener('change', () => applyPalette(select.value));
+
     const game = new Chess();
     const board = Chessboard('board', {
       draggable: true,
@@ -38,9 +92,9 @@
       pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png',
       onDrop: (from, to) =>
         game.move({ from, to, promotion: 'q' }) ? undefined : 'snapback',
-      // Redraws the board so castling and en passant display correctly
       onSnapEnd: () => board.position(game.fen())
     });
+    $(window).resize(board.resize);
   </script>
 </body>
 </html>
