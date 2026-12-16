@@ -1,215 +1,254 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Chess</title>
-  <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css">
-  <style>
-    :root {
-      --dark: #769656;
-      --light: #eeeed2;
-      --border: #485A36;
-      --bg: #2f3a26;
-    }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      background: radial-gradient(ellipse at center,
-        color-mix(in srgb, var(--bg) 80%, white) 0%, var(--bg) 100%);
-      background-attachment: fixed;
-      transition: background 0.3s;
-    }
-    .wrap { position: relative; }
-    #board {
-      width: min(640px, 90vw, 76vh);
-      box-shadow: 0 0 0 10px var(--border), 0 12px 32px rgba(0, 0, 0, 0.45);
-      border-radius: 2px;
-      touch-action: none;
-    }
-    /* Board colors */
-    .white-1e1d7 { background-color: var(--light); color: var(--dark); }
-    .black-3c85d { background-color: var(--dark); color: var(--light); }
-    .board-b72b1 { border: 2px solid var(--border); }
-    /* No yellow highlight outlines */
-    .highlight1-32417, .highlight2-9c5d2 { box-shadow: none !important; }
-
-    /* Possible-move dots (small dot = empty square, ring = capture) */
-    .square-55d63.move-dot {
-      background-image: radial-gradient(circle, rgba(0, 0, 0, 0.28) 0, rgba(0, 0, 0, 0.28) 18%, transparent 20%);
-    }
-    .square-55d63.move-capture {
-      background-image: radial-gradient(circle, transparent 0, transparent 58%, rgba(0, 0, 0, 0.28) 60%);
-    }
-    /* King in check / checkmate */
-    .square-55d63.in-check {
-      background-image: radial-gradient(circle, rgba(220, 40, 40, 0.9) 0, rgba(220, 40, 40, 0.55) 45%, transparent 75%);
-    }
-
-    #status {
-      position: absolute;
-      top: 100%;
-      left: 0;
-      right: 0;
-      margin-top: 26px;
-      text-align: center;
-      font: 600 18px system-ui, sans-serif;
-      color: var(--light);
-    }
-    #status.alert { color: #ff9e9e; }
-
-    #palette, #reset {
-      position: fixed;
-      top: 16px;
-      padding: 8px 10px;
-      border-radius: 6px;
-      border: 2px solid var(--border);
-      background: var(--light);
-      color: #222;
-      font: 14px system-ui, sans-serif;
-    }
-    #palette { right: 16px; }
-    #reset { left: 16px; cursor: pointer; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess</title>
+<link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css">
+<style>
+:root{--dark:#769656;--light:#eeeed2;--border:#485A36;--bg:#2f3a26}
+body{margin:0;min-height:100vh;display:flex;justify-content:center;align-items:center;background:radial-gradient(ellipse at center,color-mix(in srgb,var(--bg) 80%,white),var(--bg));background-attachment:fixed}
+.wrap{position:relative}
+#board{width:min(640px,90vw,76vh);box-shadow:0 0 0 10px var(--border),0 12px 32px rgba(0,0,0,.45);border-radius:2px;touch-action:none}
+.white-1e1d7{background-color:var(--light);color:var(--dark)}
+.black-3c85d{background-color:var(--dark);color:var(--light)}
+.board-b72b1{border:2px solid var(--border)}
+.highlight1-32417,.highlight2-9c5d2{box-shadow:none!important}
+.square-55d63.move-dot{background-image:radial-gradient(circle,rgba(0,0,0,.28) 0,rgba(0,0,0,.28) 18%,transparent 20%)}
+.square-55d63.move-capture{background-image:radial-gradient(circle,transparent 0,transparent 58%,rgba(0,0,0,.28) 60%)}
+.square-55d63.in-check{background-image:radial-gradient(circle,rgba(220,40,40,.9) 0,rgba(220,40,40,.55) 45%,transparent 75%)}
+#status{position:absolute;top:100%;left:0;right:0;margin-top:26px;text-align:center;font:600 18px system-ui,sans-serif;color:var(--light)}
+#status.alert{color:#ff9e9e}
+.bar{position:fixed;top:16px;display:flex;gap:8px}
+.bar.l{left:16px}.bar.r{right:16px}
+.btn,select,input{padding:8px 10px;border-radius:6px;border:2px solid var(--border);background:var(--light);color:#222;font:14px system-ui,sans-serif}
+.btn{cursor:pointer}.btn:hover{filter:brightness(.95)}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);place-items:center;z-index:9}
+.modal.open{display:grid}
+.card{background:var(--light);color:#222;padding:20px;border-radius:10px;min-width:270px;border:3px solid var(--border);display:grid;gap:10px;font:14px system-ui,sans-serif}
+.card h3{margin:0}.card label{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.err{color:#b00020;min-height:1em}.link{background:none;border:0;color:#235;text-decoration:underline;cursor:pointer;font:inherit}
+.hide{display:none!important}
+</style>
 </head>
 <body>
-  <button id="reset">New game</button>
-  <select id="palette" aria-label="Board colors"></select>
-  <div class="wrap">
-    <div id="board"></div>
-    <div id="status"></div>
+<div class="bar l">
+  <button class="btn" id="reset">New game</button>
+  <button class="btn" id="find">Play online</button>
+  <button class="btn hide" id="resign">Resign</button>
+</div>
+<div class="bar r">
+  <button class="btn" id="acct">Log in</button>
+  <button class="btn" id="gear" aria-label="Settings">&#9881;</button>
+</div>
+<div class="wrap"><div id="board"></div><div id="status"></div></div>
+
+<div class="modal" id="setM"><div class="card">
+  <h3>Settings</h3>
+  <label>Board colors <select id="palette"></select></label>
+  <label>Sound effects <input type="checkbox" id="snd"></label>
+  <label>Volume <input type="range" id="vol" min="0" max="1" step=".05"></label>
+  <button class="btn" data-close>Close</button>
+</div></div>
+
+<div class="modal" id="authM"><div class="card">
+  <div id="authForm" style="display:grid;gap:10px">
+    <h3 id="authTitle">Log in</h3>
+    <input id="aName" placeholder="Username" class="hide" maxlength="20">
+    <input id="aMail" type="email" placeholder="Email">
+    <input id="aPass" type="password" placeholder="Password (6+ characters)">
+    <div class="err" id="aErr"></div>
+    <button class="btn" id="aGo">Log in</button>
+    <button class="link" id="aSwap">Need an account? Sign up</button>
   </div>
+  <div id="authUser" class="hide" style="display:grid;gap:10px">
+    <h3 id="uName"></h3><div id="uStats"></div>
+    <button class="btn" id="aOut">Log out</button>
+  </div>
+  <button class="btn" data-close>Close</button>
+</div></div>
 
-  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-  <script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-  <script>
-    /* ---------- Palettes ---------- */
-    const palettes = {
-      'Classic Tournament Sage': { dark: '#769656', light: '#eeeed2', border: '#485A36', bg: '#2f3a26' },
-      'Sage Frame':              { dark: '#769656', light: '#AEBF9D', border: '#485A36', bg: '#2b3322' },
-      'Dusk Mauve & Clay':       { dark: 'rgb(112, 102, 119)', light: 'rgb(204, 183, 174)', border: '#4a4252', bg: '#2d2833' },
-      'Soft Emerald':            { dark: 'rgb(111, 143, 114)', light: 'rgb(173, 189, 143)', border: '#3f5a42', bg: '#243127' },
-      'Sandcastle':              { dark: 'rgb(184, 139, 74)',  light: 'rgb(227, 193, 111)', border: '#6b4e24', bg: '#3a2c18' },
-      'Wheat':                   { dark: 'rgb(187, 190, 100)', light: 'rgb(234, 240, 206)', border: '#7a7d3a', bg: '#34361d' }
-    };
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/* ===== PASTE YOUR FIREBASE CONFIG HERE (Firebase console > Project settings > Your apps) ===== */
+const firebaseConfig = { apiKey:'YOUR_API_KEY', authDomain:'', projectId:'', appId:'' };
+/* ================================================================================================ */
+const cfgOk = firebaseConfig.apiKey !== 'YOUR_API_KEY';
+let auth, db; if (cfgOk) { firebase.initializeApp(firebaseConfig); auth = firebase.auth(); db = firebase.firestore(); }
+const $id = i => document.getElementById(i);
 
-    const select = document.getElementById('palette');
-    Object.keys(palettes).forEach(name => select.add(new Option(name, name)));
+/* ---------- Settings & palettes ---------- */
+const palettes = {
+ 'Classic Tournament Sage':{dark:'#769656',light:'#eeeed2',border:'#485A36',bg:'#2f3a26'},
+ 'Sage Frame':{dark:'#769656',light:'#AEBF9D',border:'#485A36',bg:'#2b3322'},
+ 'Dusk Mauve & Clay':{dark:'rgb(112,102,119)',light:'rgb(204,183,174)',border:'#4a4252',bg:'#2d2833'},
+ 'Soft Emerald':{dark:'rgb(111,143,114)',light:'rgb(173,189,143)',border:'#3f5a42',bg:'#243127'},
+ 'Sandcastle':{dark:'rgb(184,139,74)',light:'rgb(227,193,111)',border:'#6b4e24',bg:'#3a2c18'},
+ 'Wheat':{dark:'rgb(187,190,100)',light:'rgb(234,240,206)',border:'#7a7d3a',bg:'#34361d'}};
+let S = {pal:'Classic Tournament Sage', sound:true, vol:.5};
+try { Object.assign(S, JSON.parse(localStorage.getItem('chessSettings')||'{}')); } catch(e){}
+const save = () => { try { localStorage.setItem('chessSettings', JSON.stringify(S)); } catch(e){} };
+Object.keys(palettes).forEach(n => $id('palette').add(new Option(n,n)));
+function applyPalette(){ const p=palettes[S.pal]||palettes['Classic Tournament Sage'], r=document.documentElement.style;
+ for (const k in p) r.setProperty('--'+k,p[k]); $id('palette').value=S.pal; }
+$id('palette').onchange = e => { S.pal=e.target.value; applyPalette(); save(); };
+$id('snd').checked=S.sound; $id('vol').value=S.vol;
+$id('snd').onchange = e => { S.sound=e.target.checked; save(); };
+$id('vol').oninput = e => { S.vol=+e.target.value; save(); };
+applyPalette();
+const openM = id => $id(id).classList.add('open');
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('.modal').classList.remove('open'));
+$id('gear').onclick = () => openM('setM');
 
-    function applyPalette(name) {
-      const valid = name in palettes ? name : 'Classic Tournament Sage';
-      const p = palettes[valid];
-      const root = document.documentElement.style;
-      root.setProperty('--dark', p.dark);
-      root.setProperty('--light', p.light);
-      root.setProperty('--border', p.border);
-      root.setProperty('--bg', p.bg);
-      select.value = valid;
-      try { localStorage.setItem('palette', valid); } catch (e) {}
-    }
+/* ---------- Sound effects (synthesized, no files) ---------- */
+let ac;
+function sfx(kind){
+ if(!S.sound) return; ac = ac || new (window.AudioContext||window.webkitAudioContext)(); const n=ac.currentTime;
+ const T=(f,s,d,ty='triangle')=>{const o=ac.createOscillator(),g=ac.createGain();o.type=ty;o.frequency.value=f;
+  g.gain.setValueAtTime(S.vol*.4+.0001,n+s);g.gain.exponentialRampToValueAtTime(.0001,n+s+d);o.connect(g);g.connect(ac.destination);o.start(n+s);o.stop(n+s+d);};
+ ({move:()=>T(220,0,.09), capture:()=>{T(160,0,.12,'square');T(110,.03,.12,'square')}, check:()=>{T(660,0,.12);T(880,.1,.16)},
+   end:()=>{T(523,0,.2);T(659,.18,.2);T(784,.36,.4)}, match:()=>{T(440,0,.1);T(660,.1,.2)}})[kind]();
+}
+const kindOf = san => san.includes('#')?'end':san.includes('+')?'check':san.includes('x')?'capture':'move';
 
-    let saved = null;
-    try { saved = localStorage.getItem('palette'); } catch (e) {}
-    applyPalette(saved);
-    select.addEventListener('change', () => applyPalette(select.value));
+/* ---------- Game ---------- */
+const game = new Chess();
+let online=null, endText='';
+const clearDots = () => $('#board .square-55d63').removeClass('move-dot move-capture');
+function showDots(sq){ game.moves({square:sq,verbose:true}).forEach(m =>
+ $('#board .square-'+m.to).addClass(m.captured||m.flags.includes('e')?'move-capture':'move-dot')); }
+function findKing(c){ const b=game.board(); for(let r=0;r<8;r++)for(let f=0;f<8;f++){const s=b[r][f]; if(s&&s.type==='k'&&s.color===c) return 'abcdefgh'[f]+(8-r);} }
+function updateStatus(){
+ $('#board .square-55d63').removeClass('in-check');
+ const side=game.turn()==='w'?'White':'Black', other=side==='White'?'Black':'White'; let t,a=false;
+ if(game.in_checkmate()){t='Checkmate \u2014 '+other+' wins';a=true}
+ else if(game.in_stalemate()) t='Draw by stalemate'; else if(game.in_draw()) t='Draw';
+ else if(game.in_check()){t=side+' is in check';a=true} else t=side+' to move';
+ if(game.in_check()) $('#board .square-'+findKing(game.turn())).addClass('in-check');
+ if(endText){t=endText;a=true}
+ $('#status').text(t).toggleClass('alert',a);
+}
+function push(m){
+ const d={fen:game.fen(),turn:game.turn(),last:m.san,n:firebase.firestore.FieldValue.increment(1)};
+ if(game.game_over()){d.over=true;d.result=game.in_checkmate()?m.color:'d';d.reason=game.in_checkmate()?'checkmate':'draw';}
+ db.doc('games/'+online.id).update(d);
+}
+const board = Chessboard('board',{
+ draggable:true, position:'start',
+ pieceTheme:'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png',
+ onDragStart:(src,piece)=>{
+  if(game.game_over()||endText) return false;
+  if(piece[0]!==game.turn()) return false;
+  if(online && piece[0]!==online.color) return false;
+  showDots(src);
+ },
+ onDrop:(from,to)=>{
+  clearDots();
+  const m=game.move({from,to,promotion:'q'}); if(!m) return 'snapback';
+  sfx(kindOf(m.san)); if(online) push(m);
+ },
+ onSnapEnd:()=>{board.position(game.fen()); updateStatus();}
+});
+$(window).resize(()=>{board.resize(); updateStatus();});
+function newLocal(){ game.reset(); endText=''; board.orientation('white'); board.start(); clearDots(); updateStatus(); }
+$id('reset').onclick = () => { if(!online) newLocal(); };
+updateStatus();
 
-    /* ---------- Game ---------- */
-    const game = new Chess();
+/* ---------- Accounts ---------- */
+let user=null, me=null, signup=false;
+function drawAcct(){
+ $id('acct').textContent = me ? me.name+' \u00b7 '+me.elo : 'Log in';
+ $id('authForm').classList.toggle('hide',!!me); $id('authUser').classList.toggle('hide',!me);
+ if(me){$id('uName').textContent=me.name; $id('uStats').textContent='Elo '+me.elo+' \u00b7 '+(me.games||0)+' rated games';}
+}
+function setMode(s){ signup=s; $id('aName').classList.toggle('hide',!s); $id('authTitle').textContent=s?'Create account':'Log in';
+ $id('aGo').textContent=s?'Create account':'Log in'; $id('aSwap').textContent=s?'Have an account? Log in':'Need an account? Sign up'; $id('aErr').textContent=''; }
+$id('aSwap').onclick = () => setMode(!signup);
+$id('acct').onclick = () => { if(!cfgOk){alert('Add your Firebase config to index.html to enable accounts.');return;} openM('authM'); };
+$id('aGo').onclick = async () => {
+ try{
+  const mail=$id('aMail').value.trim(), pw=$id('aPass').value;
+  if(signup){ const name=$id('aName').value.trim(); if(!name) throw {message:'Pick a username.'};
+   const c=await auth.createUserWithEmailAndPassword(mail,pw);
+   await db.doc('users/'+c.user.uid).set({name,elo:1200,games:0});
+  } else await auth.signInWithEmailAndPassword(mail,pw);
+  $id('authM').classList.remove('open');
+ }catch(e){ $id('aErr').textContent=e.message; }
+};
+$id('aOut').onclick = () => auth.signOut();
+if(cfgOk) auth.onAuthStateChanged(async u=>{
+ user=u; me=null;
+ if(u){ for(let i=0;i<5&&!me;i++){ const s=await db.doc('users/'+u.uid).get(); if(s.exists) me=s.data(); else await new Promise(r=>setTimeout(r,400)); } }
+ drawAcct();
+});
 
-    function clearDots() {
-      $('#board .square-55d63').removeClass('move-dot move-capture');
-    }
+/* ---------- Matchmaking ---------- */
+let unsubQ, unsubG, timer;
+const setFind = s => { $id('find').textContent=s?'Cancel search':'Play online'; };
+function stopSearch(del){ clearInterval(timer); unsubQ&&unsubQ(); unsubQ=timer=null; setFind(false);
+ if(del&&user) db.doc('queue/'+user.uid).delete().catch(()=>{}); }
+async function attempt(n){
+ try{
+  await db.doc('queue/'+user.uid).update({ts:Date.now()});
+  const r=150+100*n, snap=await db.collection('queue').where('elo','>=',me.elo-r).where('elo','<=',me.elo+r).get();
+  for(const d of snap.docs){
+   const q=d.data(); if(d.id===user.uid||q.status!=='waiting'||Date.now()-q.ts>20000) continue;
+   try{ await db.runTransaction(async t=>{
+     const a=await t.get(db.doc('queue/'+user.uid)), b=await t.get(d.ref);
+     if(!a.exists||!b.exists||a.data().status!=='waiting'||b.data().status!=='waiting') throw 'taken';
+     const A=a.data(),B=b.data(),W=Math.random()<.5?A:B,K=W===A?B:A,g=db.collection('games').doc();
+     t.set(g,{white:W.uid,black:K.uid,whiteName:W.name,blackName:K.name,whiteElo:W.elo,blackElo:K.elo,fen:new Chess().fen(),turn:'w',over:false,n:0});
+     t.update(a.ref,{status:'matched',gameId:g.id,color:W===A?'w':'b'});
+     t.update(b.ref,{status:'matched',gameId:g.id,color:W===B?'w':'b'});
+    }); return; }catch(e){}
+  }
+ }catch(e){}
+}
+$id('find').onclick = async () => {
+ if(unsubQ){ stopSearch(true); updateStatus(); return; }
+ if(online) return;
+ if(!cfgOk){ alert('Online play needs a Firebase config in index.html.'); return; }
+ if(!me){ openM('authM'); return; }
+ setFind(true); $('#status').text('Searching for an opponent\u2026').removeClass('alert');
+ const qr=db.doc('queue/'+user.uid);
+ await qr.set({uid:user.uid,name:me.name,elo:me.elo,status:'waiting',ts:Date.now()});
+ unsubQ=qr.onSnapshot(s=>{ const q=s.data(); if(q&&q.status==='matched'){ stopSearch(true); sfx('match'); watch(q.gameId,q.color); } });
+ let n=0; timer=setInterval(()=>attempt(n++),2500); attempt(0);
+};
 
-    function showDots(square) {
-      const moves = game.moves({ square: square, verbose: true });
-      moves.forEach(m => {
-        const cls = m.captured || m.flags.indexOf('e') !== -1 ? 'move-capture' : 'move-dot';
-        $('#board .square-' + m.to).addClass(cls);
-      });
-    }
+/* ---------- Online game ---------- */
+function watch(id,color){
+ online={id,color}; endText=''; game.reset(); board.orientation(color==='w'?'white':'black'); board.start(); clearDots(); updateStatus();
+ $id('reset').classList.add('hide'); $id('find').classList.add('hide'); $id('resign').classList.remove('hide');
+ unsubG=db.doc('games/'+id).onSnapshot(s=>{
+  const g=s.data(); if(!g||!online) return;
+  if(g.fen!==game.fen()){ game.load(g.fen); board.position(g.fen); if(g.last) sfx(kindOf(g.last)); updateStatus(); }
+  if(g.over) finish(g);
+ });
+}
+async function finish(g){
+ if(!online) return;
+ const mine=online.color, opp=mine==='w'?g.blackName:g.whiteName;
+ endText = g.result==='d' ? 'Draw' : (g.result===mine ? 'You win' : 'You lose') + ' by ' + g.reason + ' vs ' + opp;
+ sfx('end'); unsubG&&unsubG(); unsubG=null; const id=online.id; online=null;
+ $id('reset').classList.remove('hide'); $id('find').classList.remove('hide'); $id('resign').classList.add('hide');
+ const key='rated_'+user.uid; if(g[key]) { updateStatus(); return; }
+ const my=mine==='w'?g.whiteElo:g.blackElo, their=mine==='w'?g.blackElo:g.whiteElo, sc=g.result==='d'?.5:(g.result===mine?1:0);
+ const ne=Math.round(my+32*(sc-1/(1+Math.pow(10,(their-my)/400))));
+ const b=db.batch(); b.update(db.doc('users/'+user.uid),{elo:ne,games:firebase.firestore.FieldValue.increment(1)});
+ b.update(db.doc('games/'+id),{[key]:true}); await b.commit();
+ me.elo=ne; me.games=(me.games||0)+1; drawAcct();
+ endText += ' \u00b7 Elo '+my+' \u2192 '+ne; updateStatus();
+}
+$id('resign').onclick = () => { if(online && confirm('Resign this game?'))
+ db.doc('games/'+online.id).update({over:true,result:online.color==='w'?'b':'w',reason:'resignation'}); };
 
-    function findKing(color) {
-      const rows = game.board();
-      for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-          const sq = rows[r][c];
-          if (sq && sq.type === 'k' && sq.color === color) {
-            return 'abcdefgh'[c] + (8 - r);
-          }
-        }
-      }
-      return null;
-    }
-
-    function updateStatus() {
-      $('#board .square-55d63').removeClass('in-check');
-      const side = game.turn() === 'w' ? 'White' : 'Black';
-      const other = side === 'White' ? 'Black' : 'White';
-      let text, alert = false;
-
-      if (game.in_checkmate()) {
-        text = 'Checkmate \u2014 ' + other + ' wins';
-        alert = true;
-      } else if (game.in_stalemate()) {
-        text = 'Draw by stalemate';
-      } else if (game.in_draw()) {
-        text = 'Draw';
-      } else if (game.in_check()) {
-        text = side + ' is in check';
-        alert = true;
-      } else {
-        text = side + ' to move';
-      }
-
-      if (game.in_check()) {
-        const kingSquare = findKing(game.turn());
-        if (kingSquare) $('#board .square-' + kingSquare).addClass('in-check');
-      }
-
-      $('#status').text(text).toggleClass('alert', alert);
-    }
-
-    const board = Chessboard('board', {
-      draggable: true,
-      position: 'start',
-      pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png',
-
-      onDragStart: (source, piece) => {
-        if (game.game_over()) return false;
-        // Only pick up pieces belonging to the side to move
-        if (piece.charAt(0) !== game.turn()) return false;
-        showDots(source);
-      },
-
-      onDrop: (from, to) => {
-        clearDots();
-        const move = game.move({ from: from, to: to, promotion: 'q' }); // pawns auto-promote to a queen
-        return move ? undefined : 'snapback';
-      },
-
-      onSnapEnd: () => {
-        board.position(game.fen()); // redraws castling and en passant correctly
-        updateStatus();
-      }
-    });
-
-    document.getElementById('reset').addEventListener('click', () => {
-      game.reset();
-      board.start();
-      clearDots();
-      updateStatus();
-    });
-
-    $(window).resize(() => {
-      board.resize();
-      updateStatus(); // resizing rebuilds the squares, so reapply the check marker
-    });
-
-    updateStatus();
-  </script>
+window.addEventListener('beforeunload',()=>{ if(unsubQ&&user) db.doc('queue/'+user.uid).delete(); });
+</script>
 </body>
 </html>
