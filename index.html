@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Test</title>
+  <title>Chess</title>
   <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css">
   <style>
     :root {
@@ -23,11 +23,12 @@
       background-attachment: fixed;
       transition: background 0.3s;
     }
+    .wrap { position: relative; }
     #board {
-      width: 400px;
-      max-width: 90vw;
+      width: min(640px, 90vw, 76vh);
       box-shadow: 0 0 0 10px var(--border), 0 12px 32px rgba(0, 0, 0, 0.45);
       border-radius: 2px;
+      touch-action: none;
     }
     /* Board colors */
     .white-1e1d7 { background-color: var(--light); color: var(--dark); }
@@ -36,10 +37,33 @@
     /* No yellow highlight outlines */
     .highlight1-32417, .highlight2-9c5d2 { box-shadow: none !important; }
 
-    #palette {
+    /* Possible-move dots (small dot = empty square, ring = capture) */
+    .square-55d63.move-dot {
+      background-image: radial-gradient(circle, rgba(0, 0, 0, 0.28) 0, rgba(0, 0, 0, 0.28) 18%, transparent 20%);
+    }
+    .square-55d63.move-capture {
+      background-image: radial-gradient(circle, transparent 0, transparent 58%, rgba(0, 0, 0, 0.28) 60%);
+    }
+    /* King in check / checkmate */
+    .square-55d63.in-check {
+      background-image: radial-gradient(circle, rgba(220, 40, 40, 0.9) 0, rgba(220, 40, 40, 0.55) 45%, transparent 75%);
+    }
+
+    #status {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      margin-top: 26px;
+      text-align: center;
+      font: 600 18px system-ui, sans-serif;
+      color: var(--light);
+    }
+    #status.alert { color: #ff9e9e; }
+
+    #palette, #reset {
       position: fixed;
       top: 16px;
-      right: 16px;
       padding: 8px 10px;
       border-radius: 6px;
       border: 2px solid var(--border);
@@ -47,16 +71,23 @@
       color: #222;
       font: 14px system-ui, sans-serif;
     }
+    #palette { right: 16px; }
+    #reset { left: 16px; cursor: pointer; }
   </style>
 </head>
 <body>
+  <button id="reset">New game</button>
   <select id="palette" aria-label="Board colors"></select>
-  <div id="board"></div>
+  <div class="wrap">
+    <div id="board"></div>
+    <div id="status"></div>
+  </div>
 
   <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
   <script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
   <script>
+    /* ---------- Palettes ---------- */
     const palettes = {
       'Classic Tournament Sage': { dark: '#769656', light: '#eeeed2', border: '#485A36', bg: '#2f3a26' },
       'Sage Frame':              { dark: '#769656', light: '#AEBF9D', border: '#485A36', bg: '#2b3322' },
@@ -70,14 +101,15 @@
     Object.keys(palettes).forEach(name => select.add(new Option(name, name)));
 
     function applyPalette(name) {
-      const p = palettes[name] || palettes['Classic Tournament Sage'];
+      const valid = name in palettes ? name : 'Classic Tournament Sage';
+      const p = palettes[valid];
       const root = document.documentElement.style;
       root.setProperty('--dark', p.dark);
       root.setProperty('--light', p.light);
       root.setProperty('--border', p.border);
       root.setProperty('--bg', p.bg);
-      select.value = name in palettes ? name : 'Classic Tournament Sage';
-      try { localStorage.setItem('palette', name); } catch (e) {}
+      select.value = valid;
+      try { localStorage.setItem('palette', valid); } catch (e) {}
     }
 
     let saved = null;
@@ -85,16 +117,99 @@
     applyPalette(saved);
     select.addEventListener('change', () => applyPalette(select.value));
 
+    /* ---------- Game ---------- */
     const game = new Chess();
+
+    function clearDots() {
+      $('#board .square-55d63').removeClass('move-dot move-capture');
+    }
+
+    function showDots(square) {
+      const moves = game.moves({ square: square, verbose: true });
+      moves.forEach(m => {
+        const cls = m.captured || m.flags.indexOf('e') !== -1 ? 'move-capture' : 'move-dot';
+        $('#board .square-' + m.to).addClass(cls);
+      });
+    }
+
+    function findKing(color) {
+      const rows = game.board();
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const sq = rows[r][c];
+          if (sq && sq.type === 'k' && sq.color === color) {
+            return 'abcdefgh'[c] + (8 - r);
+          }
+        }
+      }
+      return null;
+    }
+
+    function updateStatus() {
+      $('#board .square-55d63').removeClass('in-check');
+      const side = game.turn() === 'w' ? 'White' : 'Black';
+      const other = side === 'White' ? 'Black' : 'White';
+      let text, alert = false;
+
+      if (game.in_checkmate()) {
+        text = 'Checkmate \u2014 ' + other + ' wins';
+        alert = true;
+      } else if (game.in_stalemate()) {
+        text = 'Draw by stalemate';
+      } else if (game.in_draw()) {
+        text = 'Draw';
+      } else if (game.in_check()) {
+        text = side + ' is in check';
+        alert = true;
+      } else {
+        text = side + ' to move';
+      }
+
+      if (game.in_check()) {
+        const kingSquare = findKing(game.turn());
+        if (kingSquare) $('#board .square-' + kingSquare).addClass('in-check');
+      }
+
+      $('#status').text(text).toggleClass('alert', alert);
+    }
+
     const board = Chessboard('board', {
       draggable: true,
       position: 'start',
       pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png',
-      onDrop: (from, to) =>
-        game.move({ from, to, promotion: 'q' }) ? undefined : 'snapback',
-      onSnapEnd: () => board.position(game.fen())
+
+      onDragStart: (source, piece) => {
+        if (game.game_over()) return false;
+        // Only pick up pieces belonging to the side to move
+        if (piece.charAt(0) !== game.turn()) return false;
+        showDots(source);
+      },
+
+      onDrop: (from, to) => {
+        clearDots();
+        const move = game.move({ from: from, to: to, promotion: 'q' }); // pawns auto-promote to a queen
+        return move ? undefined : 'snapback';
+      },
+
+      onSnapEnd: () => {
+        board.position(game.fen()); // redraws castling and en passant correctly
+        updateStatus();
+      }
     });
-    $(window).resize(board.resize);
+
+    document.getElementById('reset').addEventListener('click', () => {
+      game.reset();
+      board.start();
+      clearDots();
+      updateStatus();
+    });
+
+    $(window).resize(() => {
+      board.resize();
+      updateStatus(); // resizing rebuilds the squares, so reapply the check marker
+    });
+
+    updateStatus();
   </script>
 </body>
 </html>
