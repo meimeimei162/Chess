@@ -111,15 +111,15 @@ input[type=range]{accent-color:var(--g);width:60%}
   <div class="side-bottom">
    <button class="nv user-chip" id="acct" type="button" aria-label="Account">
     <span class="av" id="acctAvatar">?</span>
-    <span class="user-meta"><span id="acctLabel">Log in</span><small id="acctElo"></small></span>
+    <span class="user-meta"><span class="user-name-line"><span class="country-flag" id="acctFlag"></span><span id="acctLabel">Log in</span></span><small id="acctElo"></small></span>
    </button>
    <button class="nv settings-icon" id="gear" type="button" aria-label="Settings" title="Settings"><img src="settings.png" alt=""><span class="settings-fallback">&#9881;</span></button>
   </div>
  </nav>
  <main><div class="col">
-  <div class="pbar"><div class="av" id="ta"></div><b id="tn"></b><span id="te"></span></div>
+  <div class="pbar"><div class="av" id="ta"></div><span class="country-flag" id="tf"></span><b id="tn"></b><span id="te"></span></div>
   <div id="board"></div>
-  <div class="pbar"><div class="av" id="ba"></div><b id="bn"></b><span id="be"></span></div>
+  <div class="pbar"><div class="av" id="ba"></div><span class="country-flag" id="bf"></span><b id="bn"></b><span id="be"></span></div>
  </div></main>
  <aside id="panel">
   <div class="pcard" id="game"><div id="status"></div>
@@ -218,6 +218,21 @@ if(!['none','sphere'].includes(S.captureEffect)) S.captureEffect='none';
 const save = () => { try { localStorage.setItem('chessSettings2', JSON.stringify(S)); } catch(e){} };
 let playerProfile=null, pendingProfilePhoto=null;
 const profileName = person => person ? ((person.displayName||'').trim() || person.name || 'Player') : 'Player';
+const COUNTRY_CODES = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
+const regionNames = typeof Intl!=='undefined' && Intl.DisplayNames ? new Intl.DisplayNames(['en'],{type:'region'}) : null;
+function countryName(code){ return regionNames ? (regionNames.of(code)||code) : code; }
+function flagEmoji(code){
+ const value=String(code||'').toUpperCase();
+ if(!/^[A-Z]{2}$/.test(value)) return '';
+ return String.fromCodePoint(...Array.from(value,ch=>127397+ch.charCodeAt(0)));
+}
+function setCountryFlag(el,code){
+ if(!el) return;
+ const value=String(code||'').toUpperCase();
+ el.textContent=flagEmoji(value);
+ el.title=value?countryName(value):'';
+ el.setAttribute('aria-label',value?countryName(value)+' flag':'No country selected');
+}
 function setAvatar(el, photo, label){
  if(!el) return;
  el.replaceChildren();
@@ -248,11 +263,12 @@ function drawSettings(){
   Sound:()=>'<div class="row" data-k="sound">Sound effects <span class="ck '+(S.sound?'on':'')+'"></span></div><label class="row">Volume <input type="range" id="vol" min="0" max="1" step=".05" value="'+S.vol+'"></label><button class="btn" id="tst">Test sound</button>',
   Preferences:()=>Object.keys(PREFS).map(k=>'<div class="row" data-k="'+k+'">'+PREFS[k]+' <span class="ck '+(S[k]?'on':'')+'"></span></div>').join(''),
   Effects:()=>'<h4>Capture effect</h4><div class="effect-options">'+[['none','None'],['sphere','Impact']].map(([v,n])=>'<button type="button" class="effect-choice '+(S.captureEffect===v?'on':'')+'" data-effect="'+v+'"><span class="effect-choice-title">'+n+'</span></button>').join('')+'</div>',
-  Profile:()=>!me?'<div class="profile-login"><div>Log in to edit your profile.</div><button class="btn" id="profileLogin">Log in</button></div>':'<div class="profile-editor"><div class="profile-photo-row"><div class="profile-preview" id="profilePreview"></div><div class="profile-photo-actions"><button class="btn" id="choosePhoto" type="button">Choose picture</button><button class="btn" id="removePhoto" type="button">Remove</button><input id="profilePhotoInput" type="file" accept="image/png,image/jpeg,image/webp" hidden></div></div><label class="profile-field">Display name<input id="displayNameInput" type="text" maxlength="24" value="'+escapeHtml(me.displayName||me.name||'')+'" placeholder="Display name"></label><div class="profile-save-row"><span id="profileSaveStatus" aria-live="polite"></span><button class="go" id="saveProfile" type="button">Save changes</button></div></div>'};
+  Profile:()=>!me?'<div class="profile-login"><div>Log in to edit your profile.</div><button class="btn" id="profileLogin">Log in</button></div>':'<div class="profile-editor"><div class="profile-photo-row"><div class="profile-preview" id="profilePreview"></div><div class="profile-photo-actions"><button class="btn" id="choosePhoto" type="button">Choose picture</button><button class="btn" id="removePhoto" type="button">Remove</button><input id="profilePhotoInput" type="file" accept="image/png,image/jpeg,image/webp" hidden></div></div><label class="profile-field">Display name<input id="displayNameInput" type="text" maxlength="24" value="'+escapeHtml(me.displayName||me.name||'')+'" placeholder="Display name"></label><label class="profile-field">Flair<div class="profile-flair-row"><span id="countryFlagPreview" class="country-flag">'+flagEmoji(me.countryCode||'')+'</span><select id="profileCountry"><option value="">No flag</option>'+COUNTRY_CODES.map(code=>'<option value="'+code+'" '+((me.countryCode||'')===code?'selected':'')+'>'+flagEmoji(code)+' '+escapeHtml(countryName(code))+'</option>').join('')+'</select></div></label><div class="profile-save-row"><span id="profileSaveStatus" aria-live="polite"></span><button class="go" id="saveProfile" type="button">Save changes</button></div></div>'};
  $id('sctl').innerHTML='<div class="tabs">'+Object.keys(T).map(k=>'<button data-tab="'+k+'" class="'+(tab===k?'on':'')+'">'+k+'</button>').join('')+'</div>'+T[tab]();
  if(tab==='Profile'&&me){
   const photo=pendingProfilePhoto!==null?pendingProfilePhoto:(me.photoURL||'');
   setAvatar($id('profilePreview'),photo,profileName(me));
+  setCountryFlag($id('countryFlagPreview'),$id('profileCountry').value||me.countryCode||'');
  }
 }
 $id('sctl').onclick = e => {
@@ -271,6 +287,12 @@ $id('sctl').onclick = e => {
 };
 $id('sctl').oninput = e => { if(e.target.id==='vol'){ S.vol=+e.target.value; save(); } };
 $id('sctl').onchange = async e => {
+ if(e.target.id==='profileCountry'){
+  setCountryFlag($id('countryFlagPreview'),e.target.value);
+  const status=$id('profileSaveStatus');
+  if(status) status.textContent='Unsaved change';
+  return;
+ }
  if(e.target.id!=='profilePhotoInput'||!e.target.files||!e.target.files[0]) return;
  const status=$id('profileSaveStatus');
  try{
@@ -303,8 +325,8 @@ function drawMoves(){
 }
 function setBars(){
  const T=online?(online.opp||{n:'Opponent'}):bot?{n:bot.n,e:bot.e}:{n:'Black'};
- const B=online?{n:profileName(playerProfile),e:playerProfile&&playerProfile.elo,photo:playerProfile&&playerProfile.photoURL}:bot?{n:'You',photo:playerProfile&&playerProfile.photoURL}:{n:'White',photo:playerProfile&&playerProfile.photoURL};
- [['t',T],['b',B]].forEach(([p,o])=>{ $id(p+'n').textContent=o.n; $id(p+'e').textContent=o.e?'('+o.e+')':''; setAvatar($id(p+'a'),o.photo,o.n); });
+ const B=online?{n:profileName(playerProfile),e:playerProfile&&playerProfile.elo,photo:playerProfile&&playerProfile.photoURL,countryCode:playerProfile&&playerProfile.countryCode}:bot?{n:'You',photo:playerProfile&&playerProfile.photoURL,countryCode:playerProfile&&playerProfile.countryCode}:{n:'White',photo:playerProfile&&playerProfile.photoURL,countryCode:playerProfile&&playerProfile.countryCode};
+ [['t',T],['b',B]].forEach(([p,o])=>{ $id(p+'n').textContent=o.n; $id(p+'e').textContent=o.e?'('+o.e+')':''; setAvatar($id(p+'a'),o.photo,o.n); setCountryFlag($id(p+'f'),o.countryCode); });
 }
 function updateStatus(){
  $('#board .square-55d63').removeClass('in-check'); if(!game.in_checkmate()) $('#board img').removeClass('topple');
@@ -406,6 +428,7 @@ function drawAcct(){
  $id('acctLabel').textContent = me ? profileName(me) : 'Log in';
  $id('acctElo').textContent = me ? 'Elo '+me.elo : '';
  setAvatar($id('acctAvatar'),me&&me.photoURL,me?profileName(me):'Log in');
+ setCountryFlag($id('acctFlag'),me&&me.countryCode);
  $id('authForm').classList.toggle('hide',!!me); $id('authUser').classList.toggle('hide',!me);
  if(me){$id('uName').textContent=profileName(me); $id('uStats').textContent='@'+me.name+' · Elo '+me.elo+' · '+(me.games||0)+' rated games';}
 }
@@ -440,7 +463,8 @@ async function saveProfile(){
  if(!displayName){ status.textContent='Enter a display name.'; return; }
  if(displayName.length>24){ status.textContent='Use 24 characters or fewer.'; return; }
  button.disabled=true; status.textContent='Saving…';
- const updates={displayName,photoURL:pendingProfilePhoto!==null?pendingProfilePhoto:(me.photoURL||'')};
+ const countryCode=($id('profileCountry').value||'').toUpperCase();
+ const updates={displayName,photoURL:pendingProfilePhoto!==null?pendingProfilePhoto:(me.photoURL||''),countryCode};
  try{
   await db.doc('users/'+user.uid).set(updates,{merge:true});
   me={...me,...updates}; pendingProfilePhoto=null; drawAcct(); updateStatus();
@@ -485,7 +509,7 @@ async function attempt(n){
      const a=await t.get(db.doc('queue/'+user.uid)), b=await t.get(d.ref);
      if(!a.exists||!b.exists||a.data().status!=='waiting'||b.data().status!=='waiting') throw 'taken';
      const A=a.data(),B=b.data(),W=Math.random()<.5?A:B,K=W===A?B:A,g=db.collection('games').doc();
-     t.set(g,{white:W.uid,black:K.uid,whiteName:W.name,blackName:K.name,whitePhoto:W.photoURL||'',blackPhoto:K.photoURL||'',whiteElo:W.elo,blackElo:K.elo,fen:new Chess().fen(),turn:'w',over:false,n:0});
+     t.set(g,{white:W.uid,black:K.uid,whiteName:W.name,blackName:K.name,whitePhoto:W.photoURL||'',blackPhoto:K.photoURL||'',whiteCountry:W.countryCode||'',blackCountry:K.countryCode||'',whiteElo:W.elo,blackElo:K.elo,fen:new Chess().fen(),turn:'w',over:false,n:0});
      t.update(a.ref,{status:'matched',gameId:g.id,color:W===A?'w':'b'});
      t.update(b.ref,{status:'matched',gameId:g.id,color:W===B?'w':'b'});
     }); return; }catch(e){}
@@ -499,7 +523,7 @@ $id('find').onclick = async () => {
  if(!me){ openM('authM'); return; }
  setFind(true); $('#status').text('Searching for an opponent\u2026').removeClass('alert');
  const qr=db.doc('queue/'+user.uid);
- await qr.set({uid:user.uid,name:profileName(me),photoURL:me.photoURL||'',elo:me.elo,status:'waiting',ts:Date.now()});
+ await qr.set({uid:user.uid,name:profileName(me),photoURL:me.photoURL||'',countryCode:me.countryCode||'',elo:me.elo,status:'waiting',ts:Date.now()});
  unsubQ=qr.onSnapshot(s=>{ const q=s.data(); if(q&&q.status==='matched'){ stopSearch(true); sfx('match'); watch(q.gameId,q.color); } });
  let n=0; timer=setInterval(()=>attempt(n++),2500); attempt(0);
 };
@@ -510,7 +534,7 @@ function watch(id,color){
  $id('reset').classList.add('hide'); $id('find').classList.add('hide'); $id('botRow').classList.add('hide'); $id('resign').classList.remove('hide');
  unsubG=db.doc('games/'+id).onSnapshot(s=>{
   const g=s.data(); if(!g||!online) return;
-  online.opp = color==='w' ? {n:g.blackName,e:g.blackElo,photo:g.blackPhoto||''} : {n:g.whiteName,e:g.whiteElo,photo:g.whitePhoto||''};
+  online.opp = color==='w' ? {n:g.blackName,e:g.blackElo,photo:g.blackPhoto||'',countryCode:g.blackCountry||''} : {n:g.whiteName,e:g.whiteElo,photo:g.whitePhoto||'',countryCode:g.whiteCountry||''};
   if(g.fen!==game.fen()){
    const replay=new Chess(game.fen());
    const lastMove=g.last?replay.move(g.last):null;
@@ -643,7 +667,7 @@ addEventListener('keydown',e=>{ if(!review||!cls.length) return; if(e.key==='Arr
 <style>
 #board .lm-from{box-shadow:inset 0 0 0 100px rgba(255,225,40,.45)!important}
 #board .lm-to{box-shadow:inset 0 0 0 100px rgba(255,225,40,.6),inset 0 0 0 4px #ffb300!important}
-.bdg{position:absolute;top:1px;right:1px;width:42%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;border:2px solid #fff;color:#fff;font:800 clamp(10px,2vw,17px) system-ui;font-style:normal;z-index:8;pointer-events:none;box-shadow:0 2px 6px #0008;animation:pop .3s}
+.bdg{position:absolute;inset:0;width:100%;height:100%;display:grid;place-items:center;padding:0;border:0!important;outline:0!important;border-radius:0;background:transparent!important;color:#fff;font-family:system-ui,sans-serif;font-size:clamp(24px,4.2vw,42px);font-weight:900;font-style:normal;line-height:1;letter-spacing:-.06em;text-align:center;text-shadow:0 1px 2px rgba(0,0,0,.42),0 0 1px rgba(255,255,255,.18);z-index:8;pointer-events:none;transform:none!important;rotate:0deg!important;animation:none!important}
 .fin-gold #board img,.fin-gold #prev img{filter:sepia(1) saturate(3) drop-shadow(0 2px 2px #0006)}
 .fin-ice #board img,.fin-ice #prev img{filter:sepia(1) hue-rotate(160deg) saturate(2.5) drop-shadow(0 2px 2px #0006)}
 .fin-neon #board img,.fin-neon #prev img{filter:drop-shadow(0 0 5px #39ff88) saturate(2)}
@@ -714,7 +738,7 @@ function mark(i){
   const key=i+m.san;
   if(key!==landKey) landKey=key;
   const c=review&&cls[i-1];
-  if(c&&CL[c][2]) $('<i class="bdg">').text(CL[c][2]).css('background',CL[c][1]).appendTo(to);
+  if(c&&CL[c][2]) $('<i class="bdg">').text(CL[c][2]).css('color',CL[c][1]).appendTo(to);
  },450);
 }
 const status0=updateStatus; updateStatus=()=>{ status0(); mark(review?rvI:moves.length); };
@@ -1219,6 +1243,14 @@ table.sm td b { font-weight:500 !important; }
 #profileSaveStatus { color:#aaa69f; font-size:12px; }
 .profile-login { display:flex; align-items:center; justify-content:space-between; gap:12px; color:#c9c5be; font-size:13px; }
 #saveProfile:disabled { opacity:.6; cursor:wait; }
+.country-flag { display:inline-flex; align-items:center; justify-content:center; flex:none; min-width:18px; font-family:"Apple Color Emoji","Segoe UI Emoji",sans-serif; font-size:18px; font-style:normal; line-height:1; vertical-align:middle; }
+.user-name-line { display:flex; align-items:center; gap:5px; min-width:0; max-width:100%; }
+#acctFlag:empty { display:none; }
+.pbar .country-flag { font-size:18px; margin-right:-3px; }
+.profile-flair-row { display:flex; align-items:center; gap:10px; }
+#countryFlagPreview { min-width:30px; font-size:25px; }
+#profileCountry { flex:1; min-width:0; width:100%; }
+.cl { display:inline-block; margin-left:5px; font-size:14px; font-weight:900; font-style:normal; line-height:1; text-shadow:0 1px 2px rgba(0,0,0,.38); vertical-align:baseline; }
 @media(max-width:1000px) {
  #side { flex-direction:row; }
  .side-bottom { width:auto; border-top:0; padding-top:0; margin-top:0; }
