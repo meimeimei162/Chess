@@ -490,5 +490,145 @@ $id('rvPrev').onclick=()=>cls.length&&viewPly(rvI-1); $id('rvNext').onclick=()=>
 $id('moves').onclick=e=>{ const s=e.target.closest('[data-i]'); if(review&&cls.length&&s) viewPly(+s.dataset.i+1); };
 addEventListener('keydown',e=>{ if(!review||!cls.length) return; if(e.key==='ArrowLeft') viewPly(rvI-1); if(e.key==='ArrowRight') viewPly(rvI+1); });
 </script>
+<style>
+#board .lm-from{box-shadow:inset 0 0 0 100px rgba(255,225,40,.45)!important}
+#board .lm-to{box-shadow:inset 0 0 0 100px rgba(255,225,40,.6),inset 0 0 0 4px #ffb300!important}
+.bdg{position:absolute;top:1px;right:1px;width:42%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;border:2px solid #fff;color:#fff;font:800 clamp(10px,2vw,17px) system-ui;font-style:normal;z-index:8;pointer-events:none;box-shadow:0 2px 6px #0008;animation:pop .3s}
+.fin-gold #board img,.fin-gold #prev img{filter:sepia(1) saturate(3) drop-shadow(0 2px 2px #0006)}
+.fin-ice #board img,.fin-ice #prev img{filter:sepia(1) hue-rotate(160deg) saturate(2.5) drop-shadow(0 2px 2px #0006)}
+.fin-neon #board img,.fin-neon #prev img{filter:drop-shadow(0 0 5px #39ff88) saturate(2)}
+.fin-candy #board img,.fin-candy #prev img{filter:sepia(1) hue-rotate(280deg) saturate(4)}
+.fin-shadow #board img,.fin-shadow #prev img{filter:contrast(1.3) drop-shadow(5px 7px 2px #0009)}
+.fin-ruby #board img,.fin-ruby #prev img{filter:sepia(1) saturate(4) hue-rotate(310deg)}
+.fin-emerald #board img,.fin-emerald #prev img{filter:sepia(1) saturate(4) hue-rotate(70deg)}
+.fin-sapphire #board img,.fin-sapphire #prev img{filter:sepia(1) saturate(4) hue-rotate(180deg)}
+.fin-violet #board img,.fin-violet #prev img{filter:sepia(1) saturate(4) hue-rotate(225deg)}
+.fin-toxic #board img,.fin-toxic #prev img{filter:sepia(1) saturate(4) hue-rotate(40deg) brightness(1.2)}
+.fin-chrome #board img,.fin-chrome #prev img{filter:grayscale(1) contrast(1.6) brightness(1.15)}
+.fin-ghost #board img,.fin-ghost #prev img{filter:opacity(.72) drop-shadow(0 0 6px #fff)}
+.fin-vapor #board img,.fin-vapor #prev img{filter:hue-rotate(90deg) drop-shadow(3px 0 #ff4fd8) drop-shadow(-3px 0 #3ff)}
+.fin-fire-ice #board img[data-piece^=w],.fin-fire-ice #prev img[src$="/wK.svg"]{filter:sepia(1) saturate(4) hue-rotate(10deg)}
+.fin-fire-ice #prev img[src$="/wQ.svg"]{filter:sepia(1) saturate(4) hue-rotate(10deg)}
+.fin-fire-ice #prev img[src$="/wR.svg"]{filter:sepia(1) saturate(4) hue-rotate(10deg)}
+.fin-fire-ice #prev img[src$="/wB.svg"]{filter:sepia(1) saturate(4) hue-rotate(10deg)}
+.fin-fire-ice #prev img[src$="/wN.svg"]{filter:sepia(1) saturate(4) hue-rotate(10deg)}
+.fin-fire-ice #prev img[src$="/wP.svg"]{filter:sepia(1) saturate(4) hue-rotate(10deg)}
+.fin-fire-ice #board img[data-piece^=b],.fin-fire-ice #prev img[src$="/bK.svg"]{filter:sepia(1) saturate(4) hue-rotate(180deg)}
+.fin-fire-ice #prev img[src$="/bQ.svg"]{filter:sepia(1) saturate(4) hue-rotate(180deg)}
+.fin-fire-ice #prev img[src$="/bR.svg"]{filter:sepia(1) saturate(4) hue-rotate(180deg)}
+.fin-fire-ice #prev img[src$="/bB.svg"]{filter:sepia(1) saturate(4) hue-rotate(180deg)}
+.fin-fire-ice #prev img[src$="/bN.svg"]{filter:sepia(1) saturate(4) hue-rotate(180deg)}
+.fin-fire-ice #prev img[src$="/bP.svg"]{filter:sepia(1) saturate(4) hue-rotate(180deg)}
+.fin-candy-lime #board img[data-piece^=w],.fin-candy-lime #prev img[src$="/wK.svg"]{filter:sepia(1) saturate(4) hue-rotate(290deg)}
+.fin-candy-lime #prev img[src$="/wQ.svg"]{filter:sepia(1) saturate(4) hue-rotate(290deg)}
+.fin-candy-lime #prev img[src$="/wR.svg"]{filter:sepia(1) saturate(4) hue-rotate(290deg)}
+.fin-candy-lime #prev img[src$="/wB.svg"]{filter:sepia(1) saturate(4) hue-rotate(290deg)}
+.fin-candy-lime #prev img[src$="/wN.svg"]{filter:sepia(1) saturate(4) hue-rotate(290deg)}
+.fin-candy-lime #prev img[src$="/wP.svg"]{filter:sepia(1) saturate(4) hue-rotate(290deg)}
+.fin-candy-lime #board img[data-piece^=b],.fin-candy-lime #prev img[src$="/bK.svg"]{filter:sepia(1) saturate(4) hue-rotate(60deg)}
+.fin-candy-lime #prev img[src$="/bQ.svg"]{filter:sepia(1) saturate(4) hue-rotate(60deg)}
+.fin-candy-lime #prev img[src$="/bR.svg"]{filter:sepia(1) saturate(4) hue-rotate(60deg)}
+.fin-candy-lime #prev img[src$="/bB.svg"]{filter:sepia(1) saturate(4) hue-rotate(60deg)}
+.fin-candy-lime #prev img[src$="/bN.svg"]{filter:sepia(1) saturate(4) hue-rotate(60deg)}
+.fin-candy-lime #prev img[src$="/bP.svg"]{filter:sepia(1) saturate(4) hue-rotate(60deg)}
+.fin-royal #board img[data-piece^=w],.fin-royal #prev img[src$="/wK.svg"],.fin-royal #prev img[src$="/wQ.svg"],.fin-royal #prev img[src$="/wR.svg"],.fin-royal #prev img[src$="/wB.svg"],.fin-royal #prev img[src$="/wN.svg"],.fin-royal #prev img[src$="/wP.svg"]{filter:sepia(1) saturate(4) hue-rotate(10deg)}
+.fin-royal #board img[data-piece^=b],.fin-royal #prev img[src$="/bK.svg"],.fin-royal #prev img[src$="/bQ.svg"],.fin-royal #prev img[src$="/bR.svg"],.fin-royal #prev img[src$="/bB.svg"],.fin-royal #prev img[src$="/bN.svg"],.fin-royal #prev img[src$="/bP.svg"]{filter:sepia(1) saturate(4) hue-rotate(225deg)}
+.fin-ruby-emerald #board img[data-piece^=w],.fin-ruby-emerald #prev img[src$="/wK.svg"],.fin-ruby-emerald #prev img[src$="/wQ.svg"],.fin-ruby-emerald #prev img[src$="/wR.svg"],.fin-ruby-emerald #prev img[src$="/wB.svg"],.fin-ruby-emerald #prev img[src$="/wN.svg"],.fin-ruby-emerald #prev img[src$="/wP.svg"]{filter:sepia(1) saturate(4) hue-rotate(310deg)}
+.fin-ruby-emerald #board img[data-piece^=b],.fin-ruby-emerald #prev img[src$="/bK.svg"],.fin-ruby-emerald #prev img[src$="/bQ.svg"],.fin-ruby-emerald #prev img[src$="/bR.svg"],.fin-ruby-emerald #prev img[src$="/bB.svg"],.fin-ruby-emerald #prev img[src$="/bN.svg"],.fin-ruby-emerald #prev img[src$="/bP.svg"]{filter:sepia(1) saturate(4) hue-rotate(70deg)}
+.fin-ocean-sunset #board img[data-piece^=w],.fin-ocean-sunset #prev img[src$="/wK.svg"],.fin-ocean-sunset #prev img[src$="/wQ.svg"],.fin-ocean-sunset #prev img[src$="/wR.svg"],.fin-ocean-sunset #prev img[src$="/wB.svg"],.fin-ocean-sunset #prev img[src$="/wN.svg"],.fin-ocean-sunset #prev img[src$="/wP.svg"]{filter:sepia(1) saturate(4) hue-rotate(180deg)}
+.fin-ocean-sunset #board img[data-piece^=b],.fin-ocean-sunset #prev img[src$="/bK.svg"],.fin-ocean-sunset #prev img[src$="/bQ.svg"],.fin-ocean-sunset #prev img[src$="/bR.svg"],.fin-ocean-sunset #prev img[src$="/bB.svg"],.fin-ocean-sunset #prev img[src$="/bN.svg"],.fin-ocean-sunset #prev img[src$="/bP.svg"]{filter:sepia(1) saturate(4) hue-rotate(340deg)}
+.fin-toxic-violet #board img[data-piece^=w],.fin-toxic-violet #prev img[src$="/wK.svg"],.fin-toxic-violet #prev img[src$="/wQ.svg"],.fin-toxic-violet #prev img[src$="/wR.svg"],.fin-toxic-violet #prev img[src$="/wB.svg"],.fin-toxic-violet #prev img[src$="/wN.svg"],.fin-toxic-violet #prev img[src$="/wP.svg"]{filter:sepia(1) saturate(4) hue-rotate(40deg)}
+.fin-toxic-violet #board img[data-piece^=b],.fin-toxic-violet #prev img[src$="/bK.svg"],.fin-toxic-violet #prev img[src$="/bQ.svg"],.fin-toxic-violet #prev img[src$="/bR.svg"],.fin-toxic-violet #prev img[src$="/bB.svg"],.fin-toxic-violet #prev img[src$="/bN.svg"],.fin-toxic-violet #prev img[src$="/bP.svg"]{filter:sepia(1) saturate(4) hue-rotate(230deg)}
+</style>
+<script>
+(()=>{
+Object.assign(PIECES,{cooke:'Cooke',firi:'Firi',reillycraig:'Reilly Craig',rhosgfx:'RhosGFX',letter:'Letter',shapes:'Shapes'});
+CL.tricky=['Tricky','#a855f7','\u21af'];
+const FIN=['none','gold','ice','neon','candy','shadow','ruby','emerald','sapphire','violet','toxic','chrome','ghost','vapor','fire-ice','candy-lime','royal','ruby-emerald','ocean-sunset','toxic-violet'];
+const finish=()=>FIN.forEach(f=>document.body.classList.toggle('fin-'+f,S.fin===f));
+const draw0=drawSettings;
+drawSettings=()=>{ draw0(); if(tab==='Pieces') $('#sctl').append('<h4>Finish (works with any set)</h4><div class="tabs">'+FIN.map(f=>'<button data-fin="'+f+'" class="'+((S.fin||'none')===f?'on':'')+'">'+f+'</button>').join('')+'</div>'); };
+$id('sctl').addEventListener('click',e=>{ const f=e.target.dataset.fin; if(f){ S.fin=f; save(); finish(); drawSettings(); } });
+finish();
+
+/* last-move highlight and badges */
+const replayTo=n=>{ const g=new Chess(); let m=null; for(let i=0;i<n;i++) m=g.move(moves[i]); return {g,m}; };
+let markT;
+function mark(i){
+ clearTimeout(markT);
+ markT=setTimeout(()=>{
+  $('#board .square-55d63').removeClass('lm-from lm-to'); $('#board .bdg').remove();
+  const m=i&&replayTo(i).m; if(!m) return;
+  $('#board .square-'+m.from).addClass('lm-from'); const to=$('#board .square-'+m.to).addClass('lm-to');
+  const c=review&&cls[i-1];
+  if(c&&CL[c][2]) $('<i class="bdg">').text(CL[c][2]).css('background',CL[c][1]).appendTo(to);
+ },450);
+}
+const status0=updateStatus; updateStatus=()=>{ status0(); mark(review?rvI:moves.length); };
+
+viewPly=i=>{
+ i=Math.max(0,Math.min(moves.length,i)); rvI=i; board.position(fens[i]); $('#board img').removeClass('topple');
+ const c=cls[i-1];
+ $id('rvNote').innerHTML=!i?'Start position':c?'<b style="color:'+CL[c][1]+'">'+moves[i-1]+': '+CL[c][0]+'</b>'+(bestSan[i-1]?'. Best was '+bestSan[i-1]:''):moves[i-1];
+ drawMoves(); mark(i);
+};
+
+/* Tricky: not the engine's choice, still sound, but only one good reply */
+const review0=startReview;
+startReview=async()=>{
+ await review0(); if(!review||!cls[0]) return;
+ const rows=$id('rvSum').querySelectorAll('tr'), keys=Object.keys(CL);
+ const bump=(k,side,d)=>{ const td=rows[keys.indexOf(k)+2].children[side+1]; td.textContent=+td.textContent+d; };
+ const g=new Chess();
+ moves.forEach((s,i)=>{
+  const m=g.move(s), e=ev[i], a=ev[i+1], c=cls[i];
+  if(!a.best||!a.info[2]||m.from+m.to+(m.promotion||'')===e.best||!['brilliant','great','excellent','good','inaccuracy'].includes(c)) return;
+  const loss=wp(e.info[1].cp)-wp(-a.info[1].cp), gap=wp(a.info[1].cp)-wp(a.info[2].cp);
+  const recapture=m.captured&&a.best.slice(2,4)===m.to;
+  if(loss<10&&(isSac(fens[i],{from:m.from,to:m.to,promotion:m.promotion})||(gap>=15&&!recapture))){ cls[i]='tricky'; bump(c,i%2,-1); bump('tricky',i%2,1); }
+ });
+ viewPly(rvI);
+};
+$id('endR').onclick=$id('rvBtn').onclick=()=>startReview();
+
+/* replay the last move, or peek at any move during a game */
+let peekT;
+function peek(i){
+ clearTimeout(peekT); board.position(replayTo(i-1).g.fen(),false);
+ peekT=setTimeout(()=>{ board.position(replayTo(i).g.fen()); mark(i);
+  peekT=setTimeout(()=>{ board.position(game.fen()); updateStatus(); },1600); },500);
+}
+$('<button class="sec">Replay last move</button>').appendTo('#game').on('click',()=>{ if(moves.length) peek(moves.length); });
+$id('moves').addEventListener('click',e=>{ const s=e.target.closest('[data-i]'); if(s&&!review) peek(+s.dataset.i+1); });
+
+/* game history */
+const load=()=>{ try{ return JSON.parse(localStorage.getItem('chessHistory')||'[]'); }catch(e){ return []; } };
+const end0=showEnd;
+showEnd=(t,s,win)=>{
+ const list=load(); list.unshift({moves:moves.slice(),w:$id('bn').textContent,b:$id('tn').textContent,s,side:board.orientation(),d:Date.now()});
+ if(board.orientation()==='black') [list[0].w,list[0].b]=[list[0].b,list[0].w];
+ try{ localStorage.setItem('chessHistory',JSON.stringify(list.slice(0,50))); }catch(e){}
+ end0(t,s,win);
+};
+$('body').append('<div class="modal" id="histM"><div class="card"><h3>Game history</h3><div id="histL" style="display:grid;gap:6px"></div><button class="btn" id="histX">Close</button></div></div>');
+$id('histX').onclick=()=>$id('histM').classList.remove('open');
+$('<button class="nv">Game history</button>').insertAfter('#gear').on('click',()=>{
+ const list=load(); $('#histL').empty().text(list.length?'':'Finished games will show up here.');
+ list.forEach(h=>$('<button class="btn">').text(h.w+' vs '+h.b+': '+h.s+' ('+new Date(h.d).toLocaleDateString()+')').appendTo('#histL').on('click',()=>open_(h)));
+ openM('histM');
+});
+function open_(h){
+ if(online||unsubQ) return alert('Finish or cancel your online game first.');
+ $id('histM').classList.remove('open'); clearTimeout(peekT); newLocal(); board.orientation(h.side);
+ moves=h.moves.slice(); fens=[game.fen()]; moves.forEach(s=>{ game.move(s); fens.push(game.fen()); });
+ ended=true; endText=h.s; updateStatus();
+ review=true; cls=Array(moves.length); bestSan=[]; document.body.classList.add('rv');
+ $id('rv').classList.remove('hide'); $id('game').classList.add('hide'); $id('rvStat').textContent=''; $id('rvSum').innerHTML='';
+ $('<button class="sec">Analyze this game</button>').appendTo('#rvSum').on('click',()=>{ review=false; startReview(); });
+ viewPly(0);
+}
+updateStatus();
+})();
+</script>
 </body>
 </html>
