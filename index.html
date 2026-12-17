@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chessicus Maximus</title>
+<title>Chess</title>
 <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css">
 <style>
 :root{--dark:#769656;--light:#eeeed2;--g:#81b64c}
@@ -92,6 +92,26 @@ table.sm{width:100%;border-collapse:collapse}table.sm td{padding:3px 0}table.sm 
 .ck.on{background:var(--g);border-color:var(--g)}.ck.on::after{transform:rotate(45deg) scale(1)}
 .row[data-k]{cursor:pointer;padding:6px 0}.row[data-k]:hover .ck{transform:scale(1.08)}
 input[type=range]{accent-color:var(--g);width:60%}
+
+/* smoother pieces + checkmate flourish */
+#board img{filter:drop-shadow(0 2px 2px rgba(0,0,0,.28));transition:transform .18s ease}
+#board.fx{overflow:visible}
+.mate-spin{position:relative;z-index:6;animation:mateSpin 1.2s both}
+@keyframes mateSpin{
+ 0%{transform:translateY(0) rotate(0) scale(1);animation-timing-function:cubic-bezier(.2,.7,.3,1)}
+ 45%{transform:translateY(-55%) rotate(560deg) scale(1.45);animation-timing-function:linear}
+ 62%{transform:translateY(-55%) rotate(720deg) scale(1.5);animation-timing-function:cubic-bezier(.6,0,1,.7)}
+ 78%{transform:translateY(5%) rotate(720deg) scale(.86);animation-timing-function:ease-out}
+ 90%{transform:translateY(-4%) rotate(720deg) scale(1.06);animation-timing-function:ease-in-out}
+ 100%{transform:translateY(0) rotate(720deg) scale(1)}}
+.ring{position:absolute;left:50%;top:50%;width:20%;height:20%;margin:-10%;border:3px solid #fff;border-radius:50%;opacity:0;pointer-events:none;z-index:7;animation:ring .75s ease-out .92s both}
+@keyframes ring{0%{transform:scale(.4);opacity:.9}100%{transform:scale(9);opacity:0}}
+.col.shake{animation:shake .45s ease .92s}
+@keyframes shake{20%{transform:translate(-5px,3px)}40%{transform:translate(5px,-3px)}60%{transform:translate(-3px,2px)}80%{transform:translate(2px,-1px)}}
+.wob{animation:wob 1s ease-in-out both}
+@keyframes wob{0%,100%{transform:rotate(0)}15%{transform:rotate(-16deg) scale(1.05)}35%{transform:rotate(13deg)}55%{transform:rotate(-9deg)}75%{transform:rotate(5deg)}}
+.topple{transform-origin:50% 90%;animation:topple 1s cubic-bezier(.5,0,.8,.5) .92s both}
+@keyframes topple{0%{transform:rotate(0)}30%{transform:rotate(-10deg)}100%{transform:rotate(82deg) translateX(18%)}}
 </style>
 </head>
 <body>
@@ -224,7 +244,7 @@ function setBars(){
  [['t',T],['b',B]].forEach(([p,o])=>{ $id(p+'n').textContent=o.n; $id(p+'e').textContent=o.e?'('+o.e+')':''; $id(p+'a').textContent=o.n[0]; });
 }
 function updateStatus(){
- $('#board .square-55d63').removeClass('in-check');
+ $('#board .square-55d63').removeClass('in-check'); if(!game.in_checkmate()) $('#board img').removeClass('topple');
  const side=game.turn()==='w'?'White':'Black', other=side==='White'?'Black':'White'; let t,a=false;
  if(game.in_checkmate()){t='Checkmate \u2014 '+other+' wins';a=true}
  else if(game.in_stalemate()) t='Draw by stalemate'; else if(game.in_draw()) t='Draw';
@@ -238,8 +258,9 @@ function push(m){
  if(game.game_over()){d.over=true;d.result=game.in_checkmate()?m.color:'d';d.reason=game.in_checkmate()?'checkmate':'draw';}
  db.doc('games/'+online.id).update(d);
 }
+$.easing.easeOutQuart=p=>1-Math.pow(1-p,4); $.easing._default='easeOutQuart'; // softer landing for every piece glide
 const board = Chessboard('board',{
- draggable:true, position:'start', pieceTheme:p=>pUrl(S.pieces,p), moveSpeed:280, snapSpeed:90, snapbackSpeed:220, appearSpeed:200,
+ draggable:true, position:'start', pieceTheme:p=>pUrl(S.pieces,p), moveSpeed:380, snapSpeed:110, snapbackSpeed:260, appearSpeed:220, trashSpeed:260,
  onDragStart:(src,piece)=>{
   if(game.game_over()||endText) return false;
   if(piece[0]!==game.turn()) return false;
@@ -254,7 +275,18 @@ const board = Chessboard('board',{
  },
  onSnapEnd:()=>{board.position(game.fen()); updateStatus(); if(!online) afterMove();}
 });
-function commit(m){ moves.push(m.san); sfx(kindOf(m.san)); if(online) push(m); }
+function mateFx(san){
+ const t=san.replace(/=.*|[+#]/g,'').match(/[a-h][1-8]/g), to=t&&t.pop();
+ setTimeout(()=>{
+  if(!game.in_checkmate()) return;
+  const $b=$('#board').addClass('fx'), $p=to?$b.find('.square-'+to+' img'):$(), ks=findKing(game.turn()), $k=$b.find('.square-'+ks+' img');
+  $b.find('img').not($p).not($k).each(function(){ $(this).css('animation-delay',(920+Math.random()*320)+'ms').addClass('wob'); });
+  $p.addClass('mate-spin'); $k.addClass('topple'); if(to) $b.find('.square-'+to).append('<i class="ring"></i>');
+  $('.col').addClass('shake');
+  setTimeout(()=>{ $b.removeClass('fx'); $('.col').removeClass('shake'); $b.find('img').removeClass('wob mate-spin').css('animation-delay',''); $('.ring').remove(); },2500);
+ },400);
+}
+function commit(m){ moves.push(m.san); sfx(kindOf(m.san)); if(m.san.includes('#')) mateFx(m.san); if(online) push(m); }
 let sel=null;
 $('#board').on('click','.square-55d63',function(){
  const sq=$(this).attr('data-square'); if(review||ended||botBusy||game.game_over()) return;
@@ -337,7 +369,7 @@ function watch(id,color){
  unsubG=db.doc('games/'+id).onSnapshot(s=>{
   const g=s.data(); if(!g||!online) return;
   online.opp = color==='w' ? {n:g.blackName,e:g.blackElo} : {n:g.whiteName,e:g.whiteElo};
-  if(g.fen!==game.fen()){ game.load(g.fen); board.position(g.fen); if(g.last){ moves.push(g.last); sfx(kindOf(g.last)); } }
+  if(g.fen!==game.fen()){ game.load(g.fen); board.position(g.fen); if(g.last){ moves.push(g.last); sfx(kindOf(g.last)); if(g.last.includes('#')) mateFx(g.last); } }
   updateStatus();
   if(g.over) finish(g);
  });
@@ -394,14 +426,15 @@ async function botMove(){
  if(t!==botTok||!bot) return; botBusy=false;
  if(!r){ $('#status').text(ENG_ERR).addClass('alert'); return; }
  const m=game.move({from:r.best.slice(0,2),to:r.best.slice(2,4),promotion:r.best[4]||'q'}); if(!m) return;
- moves.push(m.san); board.position(game.fen()); sfx(kindOf(m.san)); updateStatus(); localEnd();
+ moves.push(m.san); board.position(game.fen()); sfx(kindOf(m.san)); if(m.san.includes('#')) mateFx(m.san); updateStatus(); localEnd();
 }
 function afterMove(){ localEnd(); if(bot&&!game.game_over()&&game.turn()===bot.c) botMove(); }
 
 /* ---------- Game over ---------- */
 function showEnd(t,s,win){
- ended=true; sfx('end'); $id('endT').textContent=t; $id('endS').textContent=s; $id('endC').classList.toggle('win',!!win);
- openM('endM'); if(moves.length>1) $id('rvBtn').classList.remove('hide');
+ ended=true; const mate=/checkmate/.test(s); if(!mate) sfx('end');
+ $id('endT').textContent=t; $id('endS').textContent=s; $id('endC').classList.toggle('win',!!win);
+ setTimeout(()=>{ if(!ended) return; openM('endM'); if(moves.length>1) $id('rvBtn').classList.remove('hide'); }, mate?2800:0);
 }
 function localEnd(){
  if(!game.game_over()||ended||online) return;
@@ -446,7 +479,7 @@ async function startReview(){
  viewPly(moves.length);
 }
 function viewPly(i){
- i=Math.max(0,Math.min(moves.length,i)); rvI=i; board.position(fens[i]); const c=cls[i-1];
+ i=Math.max(0,Math.min(moves.length,i)); rvI=i; board.position(fens[i]); $('#board img').removeClass('topple'); const c=cls[i-1];
  $id('rvNote').innerHTML=!i?'Start position':'<b style="color:'+CL[c][1]+'">'+moves[i-1]+' \u2014 '+CL[c][0]+'</b>'+(bestSan[i-1]?'. Best was '+bestSan[i-1]:'');
  drawMoves();
 }
