@@ -131,6 +131,17 @@ input[type=range]{accent-color:var(--g);width:60%}
   <div class="pcard hide" id="rv"><h4>Game review</h4><div id="rvStat"></div><div id="rvSum"></div><div id="rvNote" style="min-height:2.6em"></div>
    <div class="row"><button class="sec" id="rvPrev">&#9664;</button><button class="sec" id="rvNext">&#9654;</button><button class="sec" id="rvExit">Exit review</button></div></div>
   <div class="pcard"><h4>Moves</h4><div id="moves"></div></div>
+  <div class="pcard hide" id="chatCard">
+   <div class="chat-heading"><h4>Game chat</h4><span id="chatState">Live between White and Black</span></div>
+   <div id="chatMessages" class="chat-messages" aria-live="polite" aria-relevant="additions text">
+    <div class="chat-empty">Messages between both players will appear here.</div>
+   </div>
+   <form id="chatForm" class="chat-form">
+    <input id="chatInput" type="text" maxlength="240" placeholder="Message your opponent…" autocomplete="off" aria-label="Chat message">
+    <button class="sec" id="chatSend" type="submit">Send</button>
+   </form>
+   <div id="chatError" class="chat-error" role="status"></div>
+  </div>
  </aside>
 </div>
 
@@ -509,7 +520,7 @@ async function attempt(n){
      const a=await t.get(db.doc('queue/'+user.uid)), b=await t.get(d.ref);
      if(!a.exists||!b.exists||a.data().status!=='waiting'||b.data().status!=='waiting') throw 'taken';
      const A=a.data(),B=b.data(),W=Math.random()<.5?A:B,K=W===A?B:A,g=db.collection('games').doc();
-     t.set(g,{white:W.uid,black:K.uid,whiteName:W.name,blackName:K.name,whitePhoto:W.photoURL||'',blackPhoto:K.photoURL||'',whiteCountry:W.countryCode||'',blackCountry:K.countryCode||'',whiteElo:W.elo,blackElo:K.elo,fen:new Chess().fen(),turn:'w',over:false,n:0});
+     t.set(g,{white:W.uid,black:K.uid,whiteName:W.name,blackName:K.name,whitePhoto:W.photoURL||'',blackPhoto:K.photoURL||'',whiteCountry:W.countryCode||'',blackCountry:K.countryCode||'',whiteElo:W.elo,blackElo:K.elo,fen:new Chess().fen(),turn:'w',over:false,n:0,chat:[]});
      t.update(a.ref,{status:'matched',gameId:g.id,color:W===A?'w':'b'});
      t.update(b.ref,{status:'matched',gameId:g.id,color:W===B?'w':'b'});
     }); return; }catch(e){}
@@ -528,13 +539,85 @@ $id('find').onclick = async () => {
  let n=0; timer=setInterval(()=>attempt(n++),2500); attempt(0);
 };
 
+/* ---------- Online chat ---------- */
+let lastChatState='';
+function renderChat(messages){
+ const box=$id('chatMessages');
+ if(!box) return;
+ const list=Array.isArray(messages)?messages.slice(-80):[];
+ const state=JSON.stringify(list);
+ if(state===lastChatState) return;
+ const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<48;
+ lastChatState=state;
+ box.replaceChildren();
+ if(!list.length){
+  const empty=document.createElement('div');
+  empty.className='chat-empty';
+  empty.textContent='Say hello to your opponent.';
+  box.appendChild(empty);
+ }else{
+  list.forEach(message=>{
+   const item=document.createElement('div');
+   const mine=!!user&&message.uid===user.uid;
+   item.className='chat-message'+(mine?' mine':'');
+   const meta=document.createElement('div');
+   meta.className='chat-message-meta';
+   const author=document.createElement('span');
+   author.className='chat-author '+(message.color==='w'?'white':'black');
+   author.textContent=(message.name||(message.color==='w'?'White':'Black'))+' · '+(message.color==='w'?'White':'Black');
+   const time=document.createElement('time');
+   const stamp=Number(message.ts);
+   time.textContent=Number.isFinite(stamp)&&stamp>0?new Date(stamp).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
+   meta.append(author,time);
+   const body=document.createElement('div');
+   body.className='chat-message-text';
+   body.textContent=String(message.text||'');
+   item.append(meta,body);
+   box.appendChild(item);
+  });
+ }
+ if(nearBottom) box.scrollTop=box.scrollHeight;
+}
+
+$id('chatForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ if(!online||!user||!me) return;
+ const input=$id('chatInput'), button=$id('chatSend'), error=$id('chatError');
+ const text=(input.value||'').trim();
+ if(!text) return;
+ if(text.length>240){ error.textContent='Messages must be 240 characters or fewer.'; return; }
+ const match={id:online.id,color:online.color};
+ const message={uid:user.uid,name:profileName(me),color:match.color,text,ts:Date.now()};
+ button.disabled=true;
+ error.textContent='';
+ try{
+  const gameRef=db.doc('games/'+match.id);
+  await db.runTransaction(async transaction=>{
+   const snapshot=await transaction.get(gameRef);
+   if(!snapshot.exists) throw new Error('This game is no longer available.');
+   const data=snapshot.data();
+   if(data.over) throw new Error('This game has ended.');
+   if(data.white!==user.uid&&data.black!==user.uid) throw new Error('You are not a player in this game.');
+   const chat=Array.isArray(data.chat)?data.chat:[];
+   transaction.update(gameRef,{chat:[...chat,message].slice(-80)});
+  });
+  input.value='';
+  input.focus();
+ }catch(err){
+  error.textContent=err&&err.message?err.message:'Message could not be sent.';
+ }finally{
+  if(online&&online.id===match.id) button.disabled=false;
+ }
+});
+
 /* ---------- Online game ---------- */
 function watch(id,color){
- online={id,color}; bot=null; botTok++; botBusy=false; queuedPremove=null; sel=null; clearPremoveDisplay(); anTok++; review=false; ended=false; cls=[]; endText=''; moves=[]; $id('rv').classList.add('hide'); $id('game').classList.remove('hide'); $id('rvBtn').classList.add('hide'); document.body.classList.remove('rv'); game.reset(); board.orientation(color==='w'?'white':'black'); board.start(); clearDots(); updateStatus();
+ online={id,color}; bot=null; botTok++; botBusy=false; queuedPremove=null; sel=null; clearPremoveDisplay(); anTok++; review=false; ended=false; cls=[]; endText=''; moves=[]; lastChatState=''; renderChat([]); $id('chatError').textContent=''; $id('chatInput').value=''; $id('chatInput').disabled=false; $id('chatSend').disabled=false; $id('chatCard').classList.remove('hide'); $id('rv').classList.add('hide'); $id('game').classList.remove('hide'); $id('rvBtn').classList.add('hide'); document.body.classList.remove('rv'); game.reset(); board.orientation(color==='w'?'white':'black'); board.start(); clearDots(); updateStatus();
  $id('reset').classList.add('hide'); $id('find').classList.add('hide'); $id('botRow').classList.add('hide'); $id('resign').classList.remove('hide');
  unsubG=db.doc('games/'+id).onSnapshot(s=>{
   const g=s.data(); if(!g||!online) return;
   online.opp = color==='w' ? {n:g.blackName,e:g.blackElo,photo:g.blackPhoto||'',countryCode:g.blackCountry||''} : {n:g.whiteName,e:g.whiteElo,photo:g.whitePhoto||'',countryCode:g.whiteCountry||''};
+  renderChat(g.chat||[]);
   if(g.fen!==game.fen()){
    const replay=new Chess(game.fen());
    const lastMove=g.last?replay.move(g.last):null;
@@ -549,6 +632,9 @@ function watch(id,color){
 async function finish(g){
  if(!online) return;
  queuedPremove=null; sel=null; clearPremoveDisplay();
+ $id('chatCard').classList.add('hide');
+ $id('chatInput').disabled=true;
+ $id('chatSend').disabled=true;
  const mine=online.color, opp=mine==='w'?g.blackName:g.whiteName;
  endText = g.result==='d' ? 'Draw' : (g.result===mine ? 'You win' : 'You lose') + ' by ' + g.reason + ' vs ' + opp;
  showEnd(g.result==='d'?'Draw':g.result===mine?'You won!':'You lost',endText,g.result===mine); unsubG&&unsubG(); unsubG=null; const id=online.id; online=null;
@@ -1270,5 +1356,36 @@ table.sm td b { font-weight:500 !important; }
  if(icon) icon.addEventListener('error',()=>{ icon.style.display='none'; const fallback=icon.nextElementSibling; if(fallback) fallback.style.display='block'; });
 })();
 </script>
+
+<style>
+#chatCard { gap:11px; }
+.chat-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.chat-heading h4 { margin:0; }
+#chatState { color:#858179; font-size:11px; white-space:nowrap; }
+.chat-messages {
+ display:flex; flex-direction:column; gap:8px; min-height:70px; max-height:260px;
+ overflow-y:auto; padding:10px; background:#211f1c; border:1px solid #393731;
+ border-radius:5px; scrollbar-width:thin; scrollbar-color:#514e46 transparent;
+}
+.chat-empty { color:#8f8b83; text-align:center; padding:16px 8px; font-size:12px; }
+.chat-message { align-self:flex-start; max-width:92%; min-width:90px; padding:7px 9px; background:#302e2a; border:1px solid #403d37; border-radius:6px; overflow-wrap:anywhere; }
+.chat-message.mine { align-self:flex-end; background:#343b2e; border-color:#46513a; }
+.chat-message-meta { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:3px; }
+.chat-author { font-size:11px; color:#d8d4cc; }
+.chat-author.white { color:#d8d3c5; }
+.chat-author.black { color:#a9c18a; }
+.chat-message-meta time { color:#858179; font-size:10px; white-space:nowrap; }
+.chat-message-text { color:#e5e2dc; font-size:13px; line-height:1.4; white-space:pre-wrap; }
+.chat-form { display:flex; gap:7px; align-items:stretch; }
+#chatInput { flex:1; min-width:0; width:0; padding:9px 10px; color:#e8e5df; background:#211f1c; border:1px solid #48453f; border-radius:5px; outline:none; }
+#chatInput:focus { border-color:#789a50; }
+#chatInput:disabled { opacity:.55; }
+#chatSend { flex:none; min-width:62px; }
+#chatSend:disabled { opacity:.55; cursor:wait; }
+.chat-error { min-height:0; color:#e99c94; font-size:11px; }
+.chat-error:empty { display:none; }
+@media(max-width:1000px) { .chat-messages { max-height:230px; } }
+@media(max-width:520px) { .chat-form { gap:6px; } #chatSend { min-width:54px; padding-inline:9px; } }
+</style>
 </body>
 </html>
