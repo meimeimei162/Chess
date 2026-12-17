@@ -6,66 +6,93 @@
 <title>Chess</title>
 <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css">
 <style>
-:root{--dark:#769656;--light:#eeeed2;--border:#485A36;--bg:#2f3a26}
-body{margin:0;min-height:100vh;display:flex;justify-content:center;align-items:center;background:radial-gradient(ellipse at center,color-mix(in srgb,var(--bg) 80%,white),var(--bg));background-attachment:fixed}
-.wrap{position:relative}
-#board{width:min(640px,90vw,76vh);box-shadow:0 0 0 10px var(--border),0 12px 32px rgba(0,0,0,.45);border-radius:2px;touch-action:none}
+:root{--dark:#769656;--light:#eeeed2;--g:#81b64c}
+*{box-sizing:border-box}
+body{margin:0;background:#262421;color:#e8e6e3;font:14px system-ui,sans-serif}
+.app{display:grid;grid-template-columns:170px minmax(0,1fr) 340px;min-height:100vh}
+#side{background:#211f1c;padding:14px 10px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh}
+.logo{font-size:22px;padding:6px 10px 16px}.sp{flex:1}
+.nv{background:none;border:0;color:#c9c7c4;text-align:left;padding:10px;border-radius:6px;font:600 14px system-ui;cursor:pointer}
+.nv:hover{background:#2e2c29;color:#fff}
+main{display:flex;justify-content:center;align-items:center;padding:16px}
+.col{width:min(100%,calc(100vh - 120px),760px)}
+#board{width:100%;touch-action:none;border-radius:4px;overflow:hidden;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+.pbar{display:flex;align-items:center;gap:10px;height:44px}
+.av{width:32px;height:32px;border-radius:4px;background:#5a5855;display:grid;place-items:center;font-weight:700}
+.pbar span{color:#a7a5a2}
 .white-1e1d7{background-color:var(--light);color:var(--dark)}
 .black-3c85d{background-color:var(--dark);color:var(--light)}
-.board-b72b1{border:2px solid var(--border)}
+.board-b72b1{border:0}
 .highlight1-32417,.highlight2-9c5d2{box-shadow:none!important}
 .square-55d63.move-dot{background-image:radial-gradient(circle,rgba(0,0,0,.28) 0,rgba(0,0,0,.28) 18%,transparent 20%)}
 .square-55d63.move-capture{background-image:radial-gradient(circle,transparent 0,transparent 58%,rgba(0,0,0,.28) 60%)}
 .square-55d63.in-check{background-image:radial-gradient(circle,rgba(220,40,40,.9) 0,rgba(220,40,40,.55) 45%,transparent 75%)}
-#status{position:absolute;top:100%;left:0;right:0;margin-top:26px;text-align:center;font:600 18px system-ui,sans-serif;color:var(--light)}
-#status.alert{color:#ff9e9e}
-.bar{position:fixed;top:16px;display:flex;gap:8px}
-.bar.l{left:16px}.bar.r{right:16px}
-.btn,select,input{padding:8px 10px;border-radius:6px;border:2px solid var(--border);background:var(--light);color:#222;font:14px system-ui,sans-serif}
-.btn{cursor:pointer}.btn:hover{filter:brightness(.95)}
-.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);place-items:center;z-index:9}
+.nocoords .notation-322f9{display:none}.nocheckhl .in-check{background-image:none!important}
+#panel{padding:16px 16px 16px 0;display:flex;flex-direction:column;gap:12px;max-height:100vh}
+.pcard{background:#2b2926;border-radius:8px;padding:14px;display:grid;gap:8px}
+.pcard h4{margin:0 0 2px;color:#a7a5a2;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+#status{font:600 17px system-ui;padding:4px 0 8px}#status.alert{color:#ff9e9e}
+.go,.sec{border:0;border-radius:8px;padding:14px;font:700 16px system-ui;cursor:pointer;color:#fff}
+.go{background:var(--g);box-shadow:0 4px 0 #5d8a35}.sec{background:#3d3b37;font-size:14px;padding:11px}
+.go:hover{filter:brightness(1.08)}.sec:hover{background:#4a4743}
+#moves{display:grid;grid-template-columns:32px 1fr 1fr;gap:2px 8px;max-height:260px;overflow:auto;font-size:14px}
+#moves i{color:#7d7b78;font-style:normal}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);place-items:center;z-index:9;padding:12px}
 .modal.open{display:grid}
-.card{background:var(--light);color:#222;padding:20px;border-radius:10px;min-width:270px;border:3px solid var(--border);display:grid;gap:10px;font:14px system-ui,sans-serif}
-.card h3{margin:0}.card label{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.err{color:#b00020;min-height:1em}.link{background:none;border:0;color:#235;text-decoration:underline;cursor:pointer;font:inherit}
+.card{background:#2b2926;border-radius:12px;padding:20px;width:min(310px,100%);display:grid;gap:10px;max-height:92vh;overflow:auto}
+.card.wide{width:min(860px,100%)}.card h3{margin:0}
+.card input,.card select{padding:9px 10px;border-radius:6px;border:1px solid #4a4845;background:#1f1e1b;color:#eee;font:14px system-ui}
+.btn{padding:9px 12px;border-radius:6px;border:0;background:#3d3b37;color:#eee;cursor:pointer;font:600 14px system-ui}.btn:hover{background:#4a4743}
+.err{color:#ff8a8a;min-height:1em}.link{background:none;border:0;color:#9db;text-decoration:underline;cursor:pointer;font:inherit}
 .hide{display:none!important}
+.sgrid{display:grid;grid-template-columns:250px 1fr;gap:20px}
+#prev{display:grid;grid-template-columns:repeat(8,1fr);border-radius:4px;overflow:hidden;align-self:start;position:sticky;top:0}
+#prev div{aspect-ratio:1}#prev img{width:100%;display:block}
+#sctl{display:grid;gap:8px}#sctl h4{margin:10px 0 0;color:#a7a5a2;font-size:12px;text-transform:uppercase}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.tile{border:2px solid transparent;border-radius:8px;background:#34322f;padding:6px;cursor:pointer;text-align:center;color:#ddd;font:12px system-ui}
+.tile.on{border-color:var(--g)}.tile img{width:44px;height:44px}
+.sw{display:flex;height:30px;border-radius:4px;overflow:hidden;margin-bottom:4px}.sw i{flex:1}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+@media(max-width:1000px){.app{grid-template-columns:1fr}#side{flex-direction:row;position:static;height:auto;align-items:center}.logo{padding:0 10px}
+ .col{width:min(100%,92vw)}#panel{padding:0 12px 16px;max-height:none}.sgrid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
-<div class="bar l">
-  <button class="btn" id="reset">New game</button>
-  <button class="btn" id="find">Play online</button>
-  <button class="btn hide" id="resign">Resign</button>
+<div class="app">
+ <nav id="side"><div class="logo">&#9822; <b>Chess</b></div><button class="nv" id="gear">&#9881; Settings</button><div class="sp"></div><button class="nv" id="acct">Log in</button></nav>
+ <main><div class="col">
+  <div class="pbar"><div class="av" id="ta"></div><b id="tn"></b><span id="te"></span></div>
+  <div id="board"></div>
+  <div class="pbar"><div class="av" id="ba"></div><b id="bn"></b><span id="be"></span></div>
+ </div></main>
+ <aside id="panel">
+  <div class="pcard"><div id="status"></div>
+   <button class="go" id="find">Play online</button>
+   <button class="sec" id="reset">New local game</button>
+   <button class="sec hide" id="resign">Resign</button></div>
+  <div class="pcard"><h4>Moves</h4><div id="moves"></div></div>
+ </aside>
 </div>
-<div class="bar r">
-  <button class="btn" id="acct">Log in</button>
-  <button class="btn" id="gear" aria-label="Settings">&#9881;</button>
-</div>
-<div class="wrap"><div id="board"></div><div id="status"></div></div>
 
-<div class="modal" id="setM"><div class="card">
-  <h3>Settings</h3>
-  <label>Board colors <select id="palette"></select></label>
-  <label>Sound effects <input type="checkbox" id="snd"></label>
-  <label>Volume <input type="range" id="vol" min="0" max="1" step=".05"></label>
-  <button class="btn" data-close>Close</button>
+<div class="modal" id="setM"><div class="card wide">
+ <h3>Settings</h3>
+ <div class="sgrid"><div id="prev"></div><div id="sctl"></div></div>
+ <button class="btn" data-close>Done</button>
 </div></div>
 
 <div class="modal" id="authM"><div class="card">
-  <div id="authForm" style="display:grid;gap:10px">
-    <h3 id="authTitle">Log in</h3>
-    <input id="aName" placeholder="Username" class="hide" maxlength="20">
-    <input id="aMail" type="email" placeholder="Email">
-    <input id="aPass" type="password" placeholder="Password (6+ characters)">
-    <div class="err" id="aErr"></div>
-    <button class="btn" id="aGo">Log in</button>
-    <button class="link" id="aSwap">Need an account? Sign up</button>
-  </div>
-  <div id="authUser" class="hide" style="display:grid;gap:10px">
-    <h3 id="uName"></h3><div id="uStats"></div>
-    <button class="btn" id="aOut">Log out</button>
-  </div>
-  <button class="btn" data-close>Close</button>
+ <div id="authForm" style="display:grid;gap:10px">
+  <h3 id="authTitle">Log in</h3>
+  <input id="aName" placeholder="Username" class="hide" maxlength="20">
+  <input id="aMail" type="email" placeholder="Email">
+  <input id="aPass" type="password" placeholder="Password (6+ characters)">
+  <div class="err" id="aErr"></div>
+  <button class="go" id="aGo">Log in</button>
+  <button class="link" id="aSwap">Need an account? Sign up</button>
+ </div>
+ <div id="authUser" class="hide" style="display:grid;gap:10px"><h3 id="uName"></h3><div id="uStats"></div><button class="btn" id="aOut">Log out</button></div>
+ <button class="btn" data-close>Close</button>
 </div></div>
 
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
@@ -75,7 +102,6 @@ body{margin:0;min-height:100vh;display:flex;justify-content:center;align-items:c
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
-/* ===== PASTE YOUR FIREBASE CONFIG HERE (Firebase console > Project settings > Your apps) ===== */
 const firebaseConfig = {
   apiKey: "AIzaSyDTJ_fYGf4KJeJ1VtlnI2CBcV40y0PDXT0",
   authDomain: "chess-216ba.firebaseapp.com",
@@ -84,52 +110,72 @@ const firebaseConfig = {
   messagingSenderId: "399129395034",
   appId: "1:399129395034:web:f2a7ad68c2fa334ce2bd63"
 };
-/* ================================================================================================ */
 const cfgOk = firebaseConfig.apiKey !== 'YOUR_API_KEY';
 let auth, db; if (cfgOk) { firebase.initializeApp(firebaseConfig); auth = firebase.auth(); db = firebase.firestore(); }
 const $id = i => document.getElementById(i);
 
-/* ---------- Settings & palettes ---------- */
+/* ---------- Settings ---------- */
 const palettes = {
- 'Classic Tournament Sage':{dark:'#769656',light:'#eeeed2',border:'#485A36',bg:'#2f3a26'},
- 'Sage Frame':{dark:'#769656',light:'#AEBF9D',border:'#485A36',bg:'#2b3322'},
- 'Dusk Mauve & Clay':{dark:'rgb(112,102,119)',light:'rgb(204,183,174)',border:'#4a4252',bg:'#2d2833'},
- 'Soft Emerald':{dark:'rgb(111,143,114)',light:'rgb(173,189,143)',border:'#3f5a42',bg:'#243127'},
- 'Sandcastle':{dark:'rgb(184,139,74)',light:'rgb(227,193,111)',border:'#6b4e24',bg:'#3a2c18'},
- 'Wheat':{dark:'rgb(187,190,100)',light:'rgb(234,240,206)',border:'#7a7d3a',bg:'#34361d'}};
-let S = {pal:'Classic Tournament Sage', sound:true, vol:.5};
-try { Object.assign(S, JSON.parse(localStorage.getItem('chessSettings')||'{}')); } catch(e){}
-const save = () => { try { localStorage.setItem('chessSettings', JSON.stringify(S)); } catch(e){} };
-Object.keys(palettes).forEach(n => $id('palette').add(new Option(n,n)));
-function applyPalette(){ const p=palettes[S.pal]||palettes['Classic Tournament Sage'], r=document.documentElement.style;
- for (const k in p) r.setProperty('--'+k,p[k]); $id('palette').value=S.pal; }
-$id('palette').onchange = e => { S.pal=e.target.value; applyPalette(); save(); };
-$id('snd').checked=S.sound; $id('vol').value=S.vol;
-$id('snd').onchange = e => { S.sound=e.target.checked; save(); };
-$id('vol').oninput = e => { S.vol=+e.target.value; save(); };
-applyPalette();
+ 'Classic Green':{dark:'#769656',light:'#eeeed2'}, 'Sage Frame':{dark:'#769656',light:'#AEBF9D'},
+ 'Dusk Mauve':{dark:'rgb(112,102,119)',light:'rgb(204,183,174)'}, 'Soft Emerald':{dark:'rgb(111,143,114)',light:'rgb(173,189,143)'},
+ 'Sandcastle':{dark:'rgb(184,139,74)',light:'rgb(227,193,111)'}, 'Wheat':{dark:'rgb(187,190,100)',light:'rgb(234,240,206)'},
+ 'Walnut':{dark:'#b58863',light:'#f0d9b5'}, 'Ocean':{dark:'#6b8fb5',light:'#dde6ee'}};
+const PIECES = {cburnett:'Classic',merida:'Merida',alpha:'Alpha',staunty:'Staunty',chessnut:'Chessnut',fantasy:'Fantasy',pixel:'Pixel',companion:'Companion'};
+const pUrl = (set,p) => 'https://cdn.jsdelivr.net/gh/lichess-org/lila@master/public/piece/'+set+'/'+p+'.svg';
+const PREFS = {coords:'Show coordinates',dots:'Show legal-move dots',checkhl:'Highlight king in check',confirm:'Confirm before resigning'};
+let S = {pal:'Classic Green',pieces:'cburnett',sound:true,vol:.5,coords:true,dots:true,checkhl:true,confirm:true};
+try { Object.assign(S, JSON.parse(localStorage.getItem('chessSettings2')||'{}')); } catch(e){}
+const save = () => { try { localStorage.setItem('chessSettings2', JSON.stringify(S)); } catch(e){} };
 const openM = id => $id(id).classList.add('open');
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('.modal').classList.remove('open'));
-$id('gear').onclick = () => openM('setM');
 
-/* ---------- Sound effects (synthesized, no files) ---------- */
-let ac;
-function sfx(kind){
- if(!S.sound) return; ac = ac || new (window.AudioContext||window.webkitAudioContext)(); const n=ac.currentTime;
- const T=(f,s,d,ty='triangle')=>{const o=ac.createOscillator(),g=ac.createGain();o.type=ty;o.frequency.value=f;
-  g.gain.setValueAtTime(S.vol*.4+.0001,n+s);g.gain.exponentialRampToValueAtTime(.0001,n+s+d);o.connect(g);g.connect(ac.destination);o.start(n+s);o.stop(n+s+d);};
- ({move:()=>T(220,0,.09), capture:()=>{T(160,0,.12,'square');T(110,.03,.12,'square')}, check:()=>{T(660,0,.12);T(880,.1,.16)},
-   end:()=>{T(523,0,.2);T(659,.18,.2);T(784,.36,.4)}, match:()=>{T(440,0,.1);T(660,.1,.2)}})[kind]();
+function applyLook(){
+ const p=palettes[S.pal]||palettes['Classic Green'], r=document.documentElement.style;
+ r.setProperty('--dark',p.dark); r.setProperty('--light',p.light);
+ document.body.classList.toggle('nocoords',!S.coords); document.body.classList.toggle('nocheckhl',!S.checkhl);
+ const L='rnbqkbnr'.split(''), rows=[L.map(c=>'b'+c.toUpperCase()),Array(8).fill('bP'),Array(8).fill('wP'),L.map(c=>'w'+c.toUpperCase())];
+ $id('prev').innerHTML = rows.map((row,r)=>row.map((pc,c)=>
+  '<div style="background:'+((r+c)%2?'var(--dark)':'var(--light)')+'"><img src="'+pUrl(S.pieces,pc)+'"></div>').join('')).join('');
 }
+function drawSettings(){
+ $id('sctl').innerHTML =
+  '<h4>Board colors</h4><div class="tiles">'+Object.keys(palettes).map(n=>'<div class="tile '+(S.pal===n?'on':'')+'" data-pal="'+n+'"><div class="sw"><i style="background:'+palettes[n].light+'"></i><i style="background:'+palettes[n].dark+'"></i></div>'+n+'</div>').join('')+'</div>'+
+  '<h4>Pieces</h4><div class="tiles">'+Object.keys(PIECES).map(k=>'<div class="tile '+(S.pieces===k?'on':'')+'" data-pc="'+k+'"><img src="'+pUrl(k,'wN')+'"><br>'+PIECES[k]+'</div>').join('')+'</div>'+
+  '<h4>Sound</h4><label class="row">Sound effects <input type="checkbox" data-k="sound" '+(S.sound?'checked':'')+'></label>'+
+  '<label class="row">Volume <input type="range" id="vol" min="0" max="1" step=".05" value="'+S.vol+'"></label><button class="btn" id="tst">Test sound</button>'+
+  '<h4>Preferences</h4>'+Object.keys(PREFS).map(k=>'<label class="row">'+PREFS[k]+' <input type="checkbox" data-k="'+k+'" '+(S[k]?'checked':'')+'></label>').join('');
+}
+$id('sctl').onclick = e => {
+ const t=e.target.closest('[data-pal],[data-pc]');
+ if(t){ if(t.dataset.pal) S.pal=t.dataset.pal; else { S.pieces=t.dataset.pc; board.resize(); updateStatus(); }
+  save(); applyLook(); drawSettings(); }
+ if(e.target.id==='tst') sfx('capture');
+};
+$id('sctl').onchange = e => { const k=e.target.dataset.k; if(!k) return; S[k]=e.target.checked; save(); applyLook(); updateStatus(); };
+$id('sctl').oninput = e => { if(e.target.id==='vol'){ S.vol=+e.target.value; save(); } };
+$id('gear').onclick = () => { drawSettings(); openM('setM'); };
+
+/* ---------- Sound (your mp3 files) ---------- */
+const AU={}; ['move','capture','notify'].forEach(n => AU[n]=new Audio(n+'.mp3'));
+const SND={move:'move',capture:'capture',check:'notify',end:'notify',match:'notify'};
+function sfx(k){ if(!S.sound) return; const a=AU[SND[k]].cloneNode(); a.volume=S.vol; a.play().catch(()=>{}); }
 const kindOf = san => san.includes('#')?'end':san.includes('+')?'check':san.includes('x')?'capture':'move';
 
 /* ---------- Game ---------- */
 const game = new Chess();
-let online=null, endText='';
+let online=null, endText='', moves=[];
 const clearDots = () => $('#board .square-55d63').removeClass('move-dot move-capture');
-function showDots(sq){ game.moves({square:sq,verbose:true}).forEach(m =>
+function showDots(sq){ if(!S.dots) return; game.moves({square:sq,verbose:true}).forEach(m =>
  $('#board .square-'+m.to).addClass(m.captured||m.flags.includes('e')?'move-capture':'move-dot')); }
 function findKing(c){ const b=game.board(); for(let r=0;r<8;r++)for(let f=0;f<8;f++){const s=b[r][f]; if(s&&s.type==='k'&&s.color===c) return 'abcdefgh'[f]+(8-r);} }
+function drawMoves(){
+ let h=''; for(let i=0;i<moves.length;i+=2) h+='<i>'+(i/2+1)+'.</i><span>'+moves[i]+'</span><span>'+(moves[i+1]||'')+'</span>';
+ $id('moves').innerHTML=h; $id('moves').scrollTop=1e6;
+}
+function setBars(){
+ const top=online?(online.opp||{n:'Opponent'}):{n:'Black'}, bot=online?{n:me.name,e:me.elo}:{n:'White'};
+ [['t',top],['b',bot]].forEach(([p,o])=>{ $id(p+'n').textContent=o.n; $id(p+'e').textContent=o.e?'('+o.e+')':''; $id(p+'a').textContent=o.n[0]; });
+}
 function updateStatus(){
  $('#board .square-55d63').removeClass('in-check');
  const side=game.turn()==='w'?'White':'Black', other=side==='White'?'Black':'White'; let t,a=false;
@@ -138,7 +184,7 @@ function updateStatus(){
  else if(game.in_check()){t=side+' is in check';a=true} else t=side+' to move';
  if(game.in_check()) $('#board .square-'+findKing(game.turn())).addClass('in-check');
  if(endText){t=endText;a=true}
- $('#status').text(t).toggleClass('alert',a);
+ $('#status').text(t).toggleClass('alert',a); drawMoves(); setBars();
 }
 function push(m){
  const d={fen:game.fen(),turn:game.turn(),last:m.san,n:firebase.firestore.FieldValue.increment(1)};
@@ -146,8 +192,7 @@ function push(m){
  db.doc('games/'+online.id).update(d);
 }
 const board = Chessboard('board',{
- draggable:true, position:'start',
- pieceTheme:'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png',
+ draggable:true, position:'start', pieceTheme:p=>pUrl(S.pieces,p),
  onDragStart:(src,piece)=>{
   if(game.game_over()||endText) return false;
   if(piece[0]!==game.turn()) return false;
@@ -157,19 +202,19 @@ const board = Chessboard('board',{
  onDrop:(from,to)=>{
   clearDots();
   const m=game.move({from,to,promotion:'q'}); if(!m) return 'snapback';
-  sfx(kindOf(m.san)); if(online) push(m);
+  moves.push(m.san); sfx(kindOf(m.san)); if(online) push(m);
  },
  onSnapEnd:()=>{board.position(game.fen()); updateStatus();}
 });
 $(window).resize(()=>{board.resize(); updateStatus();});
-function newLocal(){ game.reset(); endText=''; board.orientation('white'); board.start(); clearDots(); updateStatus(); }
+function newLocal(){ game.reset(); endText=''; moves=[]; board.orientation('white'); board.start(); clearDots(); updateStatus(); }
 $id('reset').onclick = () => { if(!online) newLocal(); };
-updateStatus();
+applyLook(); updateStatus(); board.resize();
 
 /* ---------- Accounts ---------- */
 let user=null, me=null, signup=false;
 function drawAcct(){
- $id('acct').textContent = me ? me.name+' \u00b7 '+me.elo : 'Log in';
+ $id('acct').textContent = me ? '\u263a '+me.name+' \u00b7 '+me.elo : 'Log in';
  $id('authForm').classList.toggle('hide',!!me); $id('authUser').classList.toggle('hide',!me);
  if(me){$id('uName').textContent=me.name; $id('uStats').textContent='Elo '+me.elo+' \u00b7 '+(me.games||0)+' rated games';}
 }
@@ -230,11 +275,13 @@ $id('find').onclick = async () => {
 
 /* ---------- Online game ---------- */
 function watch(id,color){
- online={id,color}; endText=''; game.reset(); board.orientation(color==='w'?'white':'black'); board.start(); clearDots(); updateStatus();
+ online={id,color}; endText=''; moves=[]; game.reset(); board.orientation(color==='w'?'white':'black'); board.start(); clearDots(); updateStatus();
  $id('reset').classList.add('hide'); $id('find').classList.add('hide'); $id('resign').classList.remove('hide');
  unsubG=db.doc('games/'+id).onSnapshot(s=>{
   const g=s.data(); if(!g||!online) return;
-  if(g.fen!==game.fen()){ game.load(g.fen); board.position(g.fen); if(g.last) sfx(kindOf(g.last)); updateStatus(); }
+  online.opp = color==='w' ? {n:g.blackName,e:g.blackElo} : {n:g.whiteName,e:g.whiteElo};
+  if(g.fen!==game.fen()){ game.load(g.fen); board.position(g.fen); if(g.last){ moves.push(g.last); sfx(kindOf(g.last)); } }
+  updateStatus();
   if(g.over) finish(g);
  });
 }
@@ -252,9 +299,8 @@ async function finish(g){
  me.elo=ne; me.games=(me.games||0)+1; drawAcct();
  endText += ' \u00b7 Elo '+my+' \u2192 '+ne; updateStatus();
 }
-$id('resign').onclick = () => { if(online && confirm('Resign this game?'))
+$id('resign').onclick = () => { if(online && (!S.confirm || confirm('Resign this game?')))
  db.doc('games/'+online.id).update({over:true,result:online.color==='w'?'b':'w',reason:'resignation'}); };
-
 window.addEventListener('beforeunload',()=>{ if(unsubQ&&user) db.doc('queue/'+user.uid).delete(); });
 </script>
 </body>
