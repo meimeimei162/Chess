@@ -1,0 +1,171 @@
+/* Chess.com-style look and review. Load last, just before </body>. */
+(()=>{
+const css=document.createElement('style');
+css.textContent=`
+body,#panel{background:#302e2b}body{font-family:"Segoe UI",system-ui,sans-serif}#side{background:#262522}
+b,strong,.pbar b{font-weight:700!important}
+.col{width:min(100%,calc(100vh - 140px),760px)}
+.bwrap{position:relative}
+.pbar{height:52px}.pbar .av{border-radius:3px;width:40px;height:40px}
+.pname{display:flex;flex-direction:column;line-height:1.2;min-width:0}.pname>div{display:flex;gap:6px;align-items:center}
+.caps{min-height:18px;font-size:15px;color:#bbb8b2;letter-spacing:-3px}.caps small{letter-spacing:0;margin-left:7px}
+#board .square-55d63.lm-from,#board .square-55d63.lm-to{box-shadow:inset 0 0 0 100px rgba(155,199,0,.41)!important}
+#board .notation-322f9{font-weight:700;font-size:clamp(11px,1.8vw,18px)}
+#board .bdg{display:none!important}
+#ovl{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;overflow:visible}
+#evbar{position:absolute;right:calc(100% + 10px);top:0;bottom:0;width:22px;background:#403d39;border-radius:3px;overflow:hidden;display:none}
+#evbar i{position:absolute;left:0;right:0;bottom:0;background:#fff;transition:height .4s}
+#evbar.flip i{bottom:auto;top:0}
+#evbar span{position:absolute;left:0;right:0;bottom:4px;text-align:center;font:700 10px system-ui;color:#333}
+body.rv #evbar{display:block}
+body.rv #panel{background:#262522;padding:0 14px 14px}
+body.rv .app{grid-template-columns:150px minmax(0,1fr) 430px}
+body.rv #panel .pcard h4{display:none}
+#rvTitle{text-align:center;font-weight:700;font-size:18px}
+.coach{display:flex;gap:10px;align-items:flex-start}.coach>em{font-size:52px;font-style:normal;line-height:1}
+.bubble{flex:1;background:#fff;color:#312e2b;border-radius:10px;padding:12px;min-height:84px}
+.bhead{display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:15px}
+.chip{background:#262522;color:#fff;border-radius:3px;padding:1px 8px;white-space:nowrap}
+.ic{display:inline-grid;place-items:center;width:19px;height:19px;border-radius:50%;color:#fff;font:900 11px system-ui;margin-right:5px;vertical-align:middle;flex:none}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}.duo button{padding:12px}
+body.rv #moves{grid-template-columns:34px 1fr 1fr;max-height:36vh;gap:1px 6px;font-weight:700}
+#moves span{display:flex;align-items:center;min-height:28px;cursor:pointer}
+#graph{width:100%;height:80px;background:#403d39;border-radius:4px;display:none;cursor:pointer}
+#nav{display:none;grid-template-columns:repeat(5,1fr);gap:6px}#nav button{font-size:18px;padding:12px 0}
+body.rv #graph{display:block}body.rv #nav{display:grid}
+#rvPrev,#rvNext{display:none}
+@media(max-width:1000px){body.rv .app{grid-template-columns:1fr}body.rv .col{width:min(100%,88vw)}}`;
+document.head.appendChild(css);
+
+/* brown board, applied once so your own choice still sticks afterwards */
+palettes['Chess.com Brown']={dark:'#b88762',light:'#edd6b0'};
+if(!S.skin){ S.skin=1; S.pal='Chess.com Brown'; S.pieces='cburnett'; save(); applyLook(); }
+
+const bd=$id('board'), wrap=document.createElement('div');
+wrap.className='bwrap'; bd.before(wrap); wrap.append(bd);
+wrap.insertAdjacentHTML('beforeend','<svg id="ovl" viewBox="0 0 800 800"></svg><div id="evbar"><i></i><span></span></div>');
+['t','b'].forEach(p=>{
+ const n=$id(p+'n'), box=document.createElement('div'), row=document.createElement('div');
+ box.className='pname'; n.parentNode.insertBefore(box,$id(p+'f'));
+ row.append(n,$id(p+'e'),$id(p+'f')); box.append(row);
+ box.insertAdjacentHTML('beforeend','<div class="caps" id="'+p+'c"></div>');
+});
+
+CL.book=['Book','#d5a47d','\u{1F4D6}'];
+const TIP={brilliant:'A strong sacrifice that works.',great:'The only move that keeps your position this good.',best:'This is the engine\u2019s top choice.',excellent:'Almost as good as the best move.',good:'A sound move, though there was something a bit better.',book:'A standard opening move.',tricky:'Sound, and hard to answer correctly.',inaccuracy:'This gives away a little of your position.',mistake:'This gives your opponent a real chance.',blunder:'This loses material or badly worsens your position.'};
+const BOOK={'Caro-Kann Defense':'e4 c6 d4 d5 Nc3 dxe4 Nxe4','Caro-Kann Defense: Two Knights':'e4 c6 Nc3 d5 Nf3','Italian Game':'e4 e5 Nf3 Nc6 Bc4 Bc5','Ruy Lopez':'e4 e5 Nf3 Nc6 Bb5 a6','Sicilian Defense':'e4 c5 Nf3 d6 d4 cxd4 Nxd4','French Defense':'e4 e6 d4 d5 Nc3','Scandinavian Defense':'e4 d5 exd5 Qxd5 Nc3','Queen\u2019s Gambit':'d4 d5 c4 e6 Nc3 Nf6','King\u2019s Indian Defense':'d4 Nf6 c4 g6 Nc3 Bg7','English Opening':'c4 e5 Nc3 Nf6','R\u00e9ti Opening':'Nf3 d5 g3'};
+let opening='';
+const san=s=>s.replace(/^[KQRBN]/,c=>({K:'\u265A',Q:'\u265B',R:'\u265C',B:'\u265D',N:'\u265E'}[c]));
+const icon=c=>'<i class="ic" style="background:'+CL[c][1]+'">'+(CL[c][2]||(c==='good'?'\u2713':'\u{1F44D}'))+'</i>';
+const done=()=>review&&!!cls[0];
+const whiteCp=i=>ev[i].info[1].cp*(i%2?-1:1);
+const evText=i=>{ const v=whiteCp(i); return Math.abs(v)>9000?'Mate':(v>0?'+':'')+(v/100).toFixed(2); };
+
+drawMoves=()=>{
+ const sp=i=>moves[i]===undefined?'<span></span>':'<span data-i="'+i+'" class="'+(review&&rvI===i+1?'cur':'')+'"'+(cls[i]&&['brilliant','great','mistake','blunder','inaccuracy','tricky'].includes(cls[i])?' style="color:'+CL[cls[i]][1]+'"':'')+'>'+(cls[i]?icon(cls[i]):'')+san(moves[i])+'</span>';
+ let h=''; for(let i=0;i<moves.length;i+=2) h+='<i>'+(i/2+1)+'.</i>'+sp(i)+sp(i+1);
+ $id('moves').innerHTML=h;
+ const cur=$id('moves').querySelector('.cur');
+ if(cur) $id('moves').scrollTop=cur.offsetTop-$id('moves').offsetTop-80; else if(!review) $id('moves').scrollTop=1e6;
+};
+
+const rv=$id('rv');
+rv.insertAdjacentHTML('afterbegin','<div id="rvTitle">\u2605 Game Review</div>');
+const note=$id('rvNote'), coach=document.createElement('div');
+coach.className='coach'; coach.innerHTML='<em>\u{1F431}</em><div class="bubble"></div>';
+note.before(coach); coach.lastChild.append(note);
+coach.insertAdjacentHTML('afterend','<div class="duo"><button class="sec" id="explain">\u{1F4A1} Explain</button><button class="go" id="next">\u2192 Next</button></div>');
+const det=document.createElement('details'); det.innerHTML='<summary>Accuracy and move counts</summary>';
+$id('rvSum').before(det); det.append($id('rvSum'));
+$id('moves').insertAdjacentHTML('afterend','<svg id="graph" viewBox="0 0 400 80" preserveAspectRatio="none"></svg><div id="nav">'+['\u23EE','\u25C0','\u25B6','\u25B6\u25B6','\u23ED'].map((t,i)=>'<button class="sec" data-n="'+i+'" aria-label="'+['First','Previous','Play','Next','Last'][i]+'">'+(i===3?'\u203A':t)+'</button>').join('')+'</div>');
+
+let timer=null;
+const stop=()=>{ clearInterval(timer); timer=null; };
+$id('nav').onclick=e=>{
+ const n=e.target.dataset.n; if(n===undefined||!review) return;
+ if(n==='2'){ if(timer) return stop(); if(rvI>=moves.length) viewPly(0); timer=setInterval(()=>{ if(!review||rvI>=moves.length) return stop(); viewPly(rvI+1); },900); return; }
+ stop(); viewPly([0,rvI-1,0,rvI+1,moves.length][n]);
+};
+$id('next').onclick=()=>viewPly(rvI+1);
+$id('explain').onclick=()=>{
+ const c=cls[rvI-1]; if(!c||!done()) return;
+ note.insertAdjacentHTML('beforeend','<div>'+TIP[c]+(bestSan[rvI-1]&&c!=='book'?' The engine preferred '+san(bestSan[rvI-1])+'.':'')+'</div>');
+ $id('explain').disabled=true;
+};
+$id('graph').onclick=e=>{ if(!done()) return; const r=$id('graph').getBoundingClientRect(); viewPly(Math.round((e.clientX-r.left)/r.width*moves.length)); };
+
+const xy=sq=>{ let f=sq.charCodeAt(0)-97, r=8-+sq[1]; if(board.orientation()==='black'){ f=7-f; r=7-r; } return [f*100+50,r*100+50]; };
+const badge=(sq,color,text)=>{ const [x,y]=xy(sq), bx=Math.min(x+40,778), by=Math.max(y-40,22);
+ return '<circle cx="'+bx+'" cy="'+by+'" r="22" fill="'+color+'"/><text x="'+bx+'" y="'+(by+9)+'" text-anchor="middle" font-size="25" font-weight="900" fill="#fff">'+text+'</text>'; };
+function arrow(m){
+ const [x1,y1]=xy(m.slice(0,2)), [x2,y2]=xy(m.slice(2,4)), dx=x2-x1, dy=y2-y1;
+ const knight=Math.abs(dx*dy)===20000;
+ const corner=knight?(Math.abs(dx)>Math.abs(dy)?[x2,y1]:[x1,y2]):null;
+ const [px,py]=corner||[x1,y1], len=Math.hypot(x2-px,y2-py), ux=(x2-px)/len, uy=(y2-py)/len;
+ const bx=x2-ux*40, by=y2-uy*40;
+ return '<g opacity=".8" fill="#ffaa00"><path d="M'+x1+' '+y1+(corner?' L'+corner.join(' '):'')+' L'+bx+' '+by+'" fill="none" stroke="#ffaa00" stroke-width="22"/><path d="M'+x2+' '+y2+' L'+(bx-uy*27)+' '+(by+ux*27)+' L'+(bx+uy*27)+' '+(by-ux*27)+'Z"/></g>';
+}
+
+function captured(n){
+ const g=new Chess(), got={w:[],b:[]}, val={p:1,n:3,b:3,r:5,q:9}, sym={p:'\u265F',n:'\u265E',b:'\u265D',r:'\u265C',q:'\u265B'};
+ for(let i=0;i<n;i++){ const m=g.move(moves[i]); if(m&&m.captured) got[m.color].push(m.captured); }
+ const total=c=>got[c].reduce((a,p)=>a+val[p],0), diff=total('w')-total('b');
+ const bottom=board.orientation()==='white'?'w':'b';
+ [['b',bottom],['t',bottom==='w'?'b':'w']].forEach(([p,c])=>{
+  const lead=c==='w'?diff:-diff;
+  $id(p+'c').innerHTML=got[c].sort((a,b)=>val[a]-val[b]).map(x=>sym[x]).join('')+(lead>0?'<small>+'+lead+'</small>':'');
+ });
+}
+
+let wasRv=false;
+function paint(){
+ if(review!==wasRv){ wasRv=review; if(!review) stop(); setTimeout(()=>{ board.resize(); updateStatus(); if(review) viewPly(rvI); },0); }
+ const n=review?rvI:moves.length, ok=done();
+ captured(n);
+ let svg='';
+ const g=new Chess(); let last=null; for(let i=0;i<n;i++) last=g.move(moves[i]);
+ if(ok){
+  if(ev[n].best) svg+=arrow(ev[n].best);
+  if(last&&cls[n-1]) svg+=badge(last.to,CL[cls[n-1]][1],CL[cls[n-1]][2]||'\u2713');
+ }
+ if(n===moves.length&&g.in_checkmate()){
+  const b=g.board(); b.forEach((row,r)=>row.forEach((p,f)=>{ if(p&&p.type==='k') svg+=badge('abcdefgh'[f]+(8-r),p.color===g.turn()?'#e02828':'#81b64c',p.color===g.turn()?'#':'\u265B'); }));
+ }
+ $id('ovl').innerHTML=svg;
+ const bar=$id('evbar'); bar.classList.toggle('flip',board.orientation()==='black');
+ const v=ok?whiteCp(n):0;
+ bar.firstChild.style.height=(g.in_checkmate()?(g.turn()==='b'?100:0):wp(v))+'%';
+ bar.lastChild.textContent=ok?(g.in_checkmate()?(g.turn()==='b'?'1-0':'0-1'):(Math.abs(v)>9000?'M':Math.abs(v/100).toFixed(1))):'';
+ if(!ok){ $id('graph').innerHTML=''; return; }
+ const N=Math.max(1,moves.length), pt=i=>[i/N*400,80-wp(whiteCp(i))*.8];
+ const pts=Array.from({length:moves.length+1},(_,i)=>pt(i));
+ $id('graph').innerHTML='<path fill="#fff" d="M0 80 L'+pts.map(p=>p.join(' ')).join(' L')+' L400 80Z"/><path stroke="#888" d="M0 40H400"/><path stroke="#d5a47d" stroke-width="2" d="M'+pt(n)[0]+' 0V80"/>'+cls.map((c,i)=>['brilliant','great','mistake','blunder','inaccuracy'].includes(c)?'<circle cx="'+pts[i+1][0]+'" cy="'+pts[i+1][1]+'" r="3" fill="'+CL[c][1]+'"/>':'').join('');
+}
+
+const view0=viewPly;
+viewPly=i=>{
+ view0(i); $id('explain').disabled=false;
+ const n=rvI, c=cls[n-1];
+ if(done()){
+  let head=n?(c?icon(c)+san(moves[n-1])+' is '+(c==='book'?'a book move':c==='best'?'best':c==='good'?'good':(/^[aeiou]/i.test(c)?'an ':'a ')+CL[c][0].toLowerCase()+(c==='great'||c==='brilliant'||c==='tricky'||c==='excellent'?' move':'')):san(moves[n-1])):'Starting position';
+  note.innerHTML='<div class="bhead"><span>'+head+'</span><span class="chip">'+evText(n)+'</span></div>'+(c==='book'&&opening?'<div>'+opening+'</div>':bestSan[n-1]?'<div>Best was '+san(bestSan[n-1])+'</div>':'');
+ }
+ paint();
+};
+const status1=updateStatus; updateStatus=()=>{ status1(); paint(); };
+const review1=startReview;
+startReview=async()=>{
+ opening=''; await review1(); if(!done()) return;
+ let count=0;
+ for(const [name,line] of Object.entries(BOOK)){
+  const l=line.split(' '); let k=0; while(k<l.length&&moves[k]===l[k]) k++;
+  if(k>=2&&k>count){ count=k; opening=name; }
+ }
+ const keys=Object.keys(CL), rows=$id('rvSum').querySelectorAll('tr');
+ const bump=(k,s,d)=>{ const td=rows[keys.indexOf(k)+2]?.children[s+1]; if(td) td.textContent=+td.textContent+d; };
+ for(let i=0;i<count;i++){ if(!['best','excellent','good'].includes(cls[i])) continue; bump(cls[i],i%2,-1); bump('book',i%2,1); cls[i]='book'; }
+ viewPly(0);
+};
+addEventListener('resize',paint);
+board.resize(); updateStatus();
+})();
