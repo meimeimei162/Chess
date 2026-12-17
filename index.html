@@ -95,23 +95,8 @@ input[type=range]{accent-color:var(--g);width:60%}
 
 /* smoother pieces + checkmate flourish */
 #board img{filter:drop-shadow(0 2px 2px rgba(0,0,0,.28));transition:transform .18s ease}
-#board.fx{overflow:visible}
-.mate-spin{position:relative;z-index:6;animation:mateSpin 1.2s both}
-@keyframes mateSpin{
- 0%{transform:translateY(0) rotate(0) scale(1);animation-timing-function:cubic-bezier(.2,.7,.3,1)}
- 45%{transform:translateY(-55%) rotate(560deg) scale(1.45);animation-timing-function:linear}
- 62%{transform:translateY(-55%) rotate(720deg) scale(1.5);animation-timing-function:cubic-bezier(.6,0,1,.7)}
- 78%{transform:translateY(5%) rotate(720deg) scale(.86);animation-timing-function:ease-out}
- 90%{transform:translateY(-4%) rotate(720deg) scale(1.06);animation-timing-function:ease-in-out}
- 100%{transform:translateY(0) rotate(720deg) scale(1)}}
-.ring{position:absolute;left:50%;top:50%;width:20%;height:20%;margin:-10%;border:3px solid #fff;border-radius:50%;opacity:0;pointer-events:none;z-index:7;animation:ring .75s ease-out .92s both}
-@keyframes ring{0%{transform:scale(.4);opacity:.9}100%{transform:scale(9);opacity:0}}
-.col.shake{animation:shake .45s ease .92s}
-@keyframes shake{20%{transform:translate(-5px,3px)}40%{transform:translate(5px,-3px)}60%{transform:translate(-3px,2px)}80%{transform:translate(2px,-1px)}}
 .wob{animation:wob 1s ease-in-out both}
 @keyframes wob{0%,100%{transform:rotate(0)}15%{transform:rotate(-16deg) scale(1.05)}35%{transform:rotate(13deg)}55%{transform:rotate(-9deg)}75%{transform:rotate(5deg)}}
-.topple{transform-origin:50% 90%;animation:topple 1s cubic-bezier(.5,0,.8,.5) .92s both}
-@keyframes topple{0%{transform:rotate(0)}30%{transform:rotate(-10deg)}100%{transform:rotate(82deg) translateX(18%)}}
 </style>
 </head>
 <body>
@@ -266,27 +251,17 @@ const board = Chessboard('board',{
   if(piece[0]!==game.turn()) return false;
   if(online && piece[0]!==online.color) return false;
   if(review||botBusy||(bot&&piece[0]!==bot.me)) return false;
-  showDots(src);
+  showDots(src); dragStartFx(src);
  },
  onDrop:(from,to)=>{
-  clearDots();
+  clearDots(); dragDropFx();
   const m=game.move({from,to,promotion:'q'}); if(!m) return 'snapback';
   commit(m);
  },
- onSnapEnd:()=>{board.position(game.fen()); updateStatus(); if(!online) afterMove();}
+ onSnapbackEnd:()=>dragEndFx(),
+ onSnapEnd:()=>{dragEndFx(); board.position(game.fen()); updateStatus(); if(!online) afterMove();}
 });
-function mateFx(san){
- const t=san.replace(/=.*|[+#]/g,'').match(/[a-h][1-8]/g), to=t&&t.pop();
- setTimeout(()=>{
-  if(!game.in_checkmate()) return;
-  const $b=$('#board').addClass('fx'), $p=to?$b.find('.square-'+to+' img'):$(), ks=findKing(game.turn()), $k=$b.find('.square-'+ks+' img');
-  $b.find('img').not($p).not($k).each(function(){ $(this).css('animation-delay',(920+Math.random()*320)+'ms').addClass('wob'); });
-  $p.addClass('mate-spin'); $k.addClass('topple'); if(to) $b.find('.square-'+to).append('<i class="ring"></i>');
-  $('.col').addClass('shake');
-  setTimeout(()=>{ $b.removeClass('fx'); $('.col').removeClass('shake'); $b.find('img').removeClass('wob mate-spin').css('animation-delay',''); $('.ring').remove(); },2500);
- },400);
-}
-function commit(m){ moves.push(m.san); sfx(kindOf(m.san)); if(m.san.includes('#')) mateFx(m.san); if(online) push(m); }
+function commit(m){ moves.push(m.san); sfx(kindOf(m.san)); if(online) push(m); }
 let sel=null;
 $('#board').on('click','.square-55d63',function(){
  const sq=$(this).attr('data-square'); if(review||ended||botBusy||game.game_over()) return;
@@ -369,7 +344,7 @@ function watch(id,color){
  unsubG=db.doc('games/'+id).onSnapshot(s=>{
   const g=s.data(); if(!g||!online) return;
   online.opp = color==='w' ? {n:g.blackName,e:g.blackElo} : {n:g.whiteName,e:g.whiteElo};
-  if(g.fen!==game.fen()){ game.load(g.fen); board.position(g.fen); if(g.last){ moves.push(g.last); sfx(kindOf(g.last)); if(g.last.includes('#')) mateFx(g.last); } }
+  if(g.fen!==game.fen()){ game.load(g.fen); board.position(g.fen); if(g.last){ moves.push(g.last); sfx(kindOf(g.last)); } }
   updateStatus();
   if(g.over) finish(g);
  });
@@ -426,7 +401,7 @@ async function botMove(){
  if(t!==botTok||!bot) return; botBusy=false;
  if(!r){ $('#status').text(ENG_ERR).addClass('alert'); return; }
  const m=game.move({from:r.best.slice(0,2),to:r.best.slice(2,4),promotion:r.best[4]||'q'}); if(!m) return;
- moves.push(m.san); board.position(game.fen()); sfx(kindOf(m.san)); if(m.san.includes('#')) mateFx(m.san); updateStatus(); localEnd();
+ moves.push(m.san); board.position(game.fen()); sfx(kindOf(m.san)); updateStatus(); localEnd();
 }
 function afterMove(){ localEnd(); if(bot&&!game.game_over()&&game.turn()===bot.c) botMove(); }
 
@@ -434,7 +409,7 @@ function afterMove(){ localEnd(); if(bot&&!game.game_over()&&game.turn()===bot.c
 function showEnd(t,s,win){
  ended=true; const mate=/checkmate/.test(s); if(!mate) sfx('end');
  $id('endT').textContent=t; $id('endS').textContent=s; $id('endC').classList.toggle('win',!!win);
- setTimeout(()=>{ if(!ended) return; openM('endM'); if(moves.length>1) $id('rvBtn').classList.remove('hide'); }, mate?2800:0);
+ setTimeout(()=>{ if(!ended) return; openM('endM'); if(moves.length>1) $id('rvBtn').classList.remove('hide'); }, mate?600:0);
 }
 function localEnd(){
  if(!game.game_over()||ended||online) return;
@@ -543,7 +518,7 @@ addEventListener('keydown',e=>{ if(!review||!cls.length) return; if(e.key==='Arr
 <script>
 (()=>{
 Object.assign(PIECES,{cooke:'Cooke',firi:'Firi',reillycraig:'Reilly Craig',rhosgfx:'RhosGFX',letter:'Letter',shapes:'Shapes'});
-CL.tricky=['Tricky','#a855f7','\u21af'];
+CL.tricky=['Tricky','#a855f7','!?'];
 const FIN=['none','gold','ice','neon','candy','shadow','ruby','emerald','sapphire','violet','toxic','chrome','ghost','vapor','fire-ice','candy-lime','royal','ruby-emerald','ocean-sunset','toxic-violet'];
 const finish=()=>FIN.forEach(f=>document.body.classList.toggle('fin-'+f,S.fin===f));
 const draw0=drawSettings;
@@ -553,13 +528,15 @@ finish();
 
 /* last-move highlight and badges */
 const replayTo=n=>{ const g=new Chess(); let m=null; for(let i=0;i<n;i++) m=g.move(moves[i]); return {g,m}; };
-let markT;
+let markT, landKey='';
 function mark(i){
- clearTimeout(markT);
+ clearTimeout(markT); $('#board .bdg').remove();
  markT=setTimeout(()=>{
   $('#board .square-55d63').removeClass('lm-from lm-to'); $('#board .bdg').remove();
-  const m=i&&replayTo(i).m; if(!m) return;
+  const m=i&&replayTo(i).m; if(!m){ landKey=''; return; }
   $('#board .square-'+m.from).addClass('lm-from'); const to=$('#board .square-'+m.to).addClass('lm-to');
+  const key=i+m.san;
+  if(key!==landKey){ landKey=key; const p=to.find('img').removeClass('land'); if(p[0]){ void p[0].offsetWidth; p.addClass('land').one('animationend',()=>p.removeClass('land')); } }
   const c=review&&cls[i-1];
   if(c&&CL[c][2]) $('<i class="bdg">').text(CL[c][2]).css('background',CL[c][1]).appendTo(to);
  },450);
@@ -594,7 +571,7 @@ $id('endR').onclick=$id('rvBtn').onclick=()=>startReview();
 /* replay the last move, or peek at any move during a game */
 let peekT;
 function peek(i){
- clearTimeout(peekT); board.position(replayTo(i-1).g.fen(),false);
+ clearTimeout(peekT); landKey=''; board.position(replayTo(i-1).g.fen(),false);
  peekT=setTimeout(()=>{ board.position(replayTo(i).g.fen()); mark(i);
   peekT=setTimeout(()=>{ board.position(game.fen()); updateStatus(); },1600); },500);
 }
@@ -628,6 +605,29 @@ function open_(h){
  viewPly(0);
 }
 updateStatus();
+})();
+</script>
+<style>
+#board .drag-src img{opacity:0!important}
+#board img.land{animation:wob .6s ease-out}
+#board .bdg{display:flex;align-items:center;justify-content:center;line-height:1;padding:0;box-sizing:border-box;text-indent:0}
+</style>
+<script>
+/* drag: hide the original, tilt with movement */
+(()=>{
+let held=null, lastX=null, tilt=0, raf=0;
+const dragged=()=>$('body > img.piece-417db');
+function tick(){ if(!held) return; tilt*=.9; dragged().css('rotate',tilt.toFixed(1)+'deg'); raf=requestAnimationFrame(tick); }
+function move(x){ if(!held) return; if(lastX!==null) tilt=Math.max(-30,Math.min(30,tilt+(x-lastX)*.8)); lastX=x; }
+addEventListener('mousemove',e=>move(e.clientX),true);
+addEventListener('touchmove',e=>move(e.touches[0].clientX),{capture:true,passive:true});
+window.dragStartFx=src=>{
+ const sq=$('#board .square-'+src).addClass('drag-src'), f=sq.find('img').css('filter');
+ held=src; lastX=null; tilt=0; cancelAnimationFrame(raf);
+ setTimeout(()=>{ dragged().css({filter:f,transition:'rotate .15s'}); tick(); });
+};
+window.dragDropFx=()=>{ held=null; cancelAnimationFrame(raf); dragged().css('rotate','0deg'); };
+window.dragEndFx=()=>$('#board .drag-src').removeClass('drag-src');
 })();
 </script>
 </body>
