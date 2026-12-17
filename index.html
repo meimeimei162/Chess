@@ -76,7 +76,14 @@ body{margin:0;min-height:100vh;display:flex;justify-content:center;align-items:c
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 /* ===== PASTE YOUR FIREBASE CONFIG HERE (Firebase console > Project settings > Your apps) ===== */
-const firebaseConfig = { apiKey:'YOUR_API_KEY', authDomain:'', projectId:'', appId:'' };
+const firebaseConfig = {
+  apiKey: "AIzaSyDTJ_fYGf4KJeJ1VtlnI2CBcV40y0PDXT0",
+  authDomain: "chess-216ba.firebaseapp.com",
+  projectId: "chess-216ba",
+  storageBucket: "chess-216ba.firebasestorage.app",
+  messagingSenderId: "399129395034",
+  appId: "1:399129395034:web:f2a7ad68c2fa334ce2bd63"
+};
 /* ================================================================================================ */
 const cfgOk = firebaseConfig.apiKey !== 'YOUR_API_KEY';
 let auth, db; if (cfgOk) { firebase.initializeApp(firebaseConfig); auth = firebase.auth(); db = firebase.firestore(); }
