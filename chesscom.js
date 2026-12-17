@@ -22,8 +22,8 @@ body.rv #panel{background:#262522;padding:0 14px 14px}
 body.rv .app{grid-template-columns:150px minmax(0,1fr) 430px}
 body.rv #panel .pcard h4{display:none}
 #rvTitle{text-align:center;font-weight:700;font-size:18px}
-.coach{display:flex;gap:10px;align-items:flex-start}.coach>em{font-size:52px;font-style:normal;line-height:1}
-.bubble{flex:1;background:#fff;color:#312e2b;border-radius:10px;padding:12px;min-height:84px}
+.coach{display:flex;gap:10px;align-items:flex-start}.bubble{flex:1;background:#fff;color:#312e2b;border-radius:10px;padding:12px;min-height:84px}
+.bubble #rvNote{color:#312e2b}.bubble .chip{color:#fff}
 .bhead{display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:15px}
 .chip{background:#262522;color:#fff;border-radius:3px;padding:1px 8px;white-space:nowrap}
 .ic{display:inline-grid;place-items:center;width:19px;height:19px;border-radius:50%;color:#fff;font:900 11px system-ui;margin-right:5px;vertical-align:middle;flex:none}
@@ -37,9 +37,8 @@ body.rv #graph{display:block}body.rv #nav{display:grid}
 @media(max-width:1000px){body.rv .app{grid-template-columns:1fr}body.rv .col{width:min(100%,88vw)}}`;
 document.head.appendChild(css);
 
-/* brown board, applied once so your own choice still sticks afterwards */
-palettes['Chess.com Brown']={dark:'#b88762',light:'#edd6b0'};
-if(!S.skin){ S.skin=1; S.pal='Chess.com Brown'; S.pieces='cburnett'; save(); applyLook(); }
+/* undo the brown board the earlier version saved */
+if(S.pal==='Chess.com Brown'){ S.pal='Classic Green'; save(); applyLook(); }
 
 const bd=$id('board'), wrap=document.createElement('div');
 wrap.className='bwrap'; bd.before(wrap); wrap.append(bd);
@@ -72,7 +71,7 @@ drawMoves=()=>{
 const rv=$id('rv');
 rv.insertAdjacentHTML('afterbegin','<div id="rvTitle">\u2605 Game Review</div>');
 const note=$id('rvNote'), coach=document.createElement('div');
-coach.className='coach'; coach.innerHTML='<em>\u{1F431}</em><div class="bubble"></div>';
+coach.className='coach'; coach.innerHTML='<div class="bubble"></div>';
 note.before(coach); coach.lastChild.append(note);
 coach.insertAdjacentHTML('afterend','<div class="duo"><button class="sec" id="explain">\u{1F4A1} Explain</button><button class="go" id="next">\u2192 Next</button></div>');
 const det=document.createElement('details'); det.innerHTML='<summary>Accuracy and move counts</summary>';
@@ -166,6 +165,21 @@ startReview=async()=>{
  for(let i=0;i<count;i++){ if(!['best','excellent','good'].includes(cls[i])) continue; bump(cls[i],i%2,-1); bump('book',i%2,1); cls[i]='book'; }
  viewPly(0);
 };
+/* right-click arrows drawn like the analysis arrows */
+const notes=$id('boardAnnotations');
+const restyle=()=>notes.querySelectorAll(':scope > path[marker-end]').forEach(p=>{
+ const [x1,y1,x2,y2]=p.getAttribute('d').match(/-?[\d.]+/g).map(Number);
+ const u=bd.getBoundingClientRect().width/800, t=document.createElement('template');
+ const at=(x,y)=>[x/u,y/u];
+ const [a,b]=at(x1,y1), [c,d]=at(x2,y2), dx=c-a, dy=d-b;
+ const knight=Math.abs(Math.abs(dx*dy)-20000)<500;
+ const corner=knight?(Math.abs(dx)>Math.abs(dy)?[c,b]:[a,d]):null;
+ const [px,py]=corner||[a,b], len=Math.hypot(c-px,d-py), ux=(c-px)/len, uy=(d-py)/len;
+ const bx=c-ux*40, by=d-uy*40;
+ t.innerHTML='<svg><g transform="scale('+u+')" opacity=".8" fill="#ffaa00"><path d="M'+a+' '+b+(corner?' L'+corner.join(' '):'')+' L'+bx+' '+by+'" fill="none" stroke="#ffaa00" stroke-width="22"/><path d="M'+c+' '+d+' L'+(bx-uy*27)+' '+(by+ux*27)+' L'+(bx+uy*27)+' '+(by-ux*27)+'Z"/></g></svg>';
+ p.replaceWith(t.content.firstChild.firstChild);
+});
+if(notes){ new MutationObserver(restyle).observe(notes,{childList:true}); restyle(); }
 addEventListener('resize',paint);
 board.resize(); updateStatus();
 })();
