@@ -223,6 +223,15 @@ const palettes = {
 const PIECES = {cburnett:'Classic',merida:'Merida',alpha:'Alpha',staunty:'Staunty',chessnut:'Chessnut',fantasy:'Fantasy',pixel:'Pixel',companion:'Companion',tatiana:'Tatiana',kosal:'Kosal',california:'California',pirouetti:'Pirouetti',chess7:'Chess7',spatial:'Spatial',governor:'Governor',dubrovny:'Dubrovny',icpieces:'IC Pieces',mpchess:'MP Chess',leipzig:'Leipzig',maestro:'Maestro',fresca:'Fresca',cardinal:'Cardinal',gioco:'Gioco',horsey:'Horsey',anarcandy:'Anarcandy',caliente:'Caliente',celtic:'Celtic',riohacha:'Riohacha','kiwen-suwi':'Kiwen-suwi',xkcd:'XKCD'};
 const pUrl = (set,p) => 'https://cdn.jsdelivr.net/gh/lichess-org/lila@master/public/piece/'+set+'/'+p+'.svg';
 const PREFS = {coords:'Show coordinates',dots:'Show legal-move dots',checkhl:'Highlight king in check',lastMove:'Highlight last move',confirm:'Confirm before resigning'};
+const SOUND_EVENTS = [
+ {key:'move',label:'Move'},
+ {key:'capture',label:'Capture'},
+ {key:'check',label:'Check'},
+ {key:'end',label:'Game ended'},
+ {key:'match',label:'Match found'},
+ {key:'message',label:'Chat message'},
+ {key:'ui',label:'Interface click'}
+];
 let S = {pal:'Classic Green',pieces:'cburnett',sound:true,vol:.5,coords:true,dots:true,checkhl:true,lastMove:true,confirm:true,captureEffect:'none'};
 try { Object.assign(S, JSON.parse(localStorage.getItem('chessSettings2')||'{}')); } catch(e){}
 if(!['none','sphere'].includes(S.captureEffect)) S.captureEffect='none';
@@ -271,7 +280,7 @@ function drawSettings(){
  const T={
   Board:()=>'<div class="tiles">'+Object.keys(palettes).map(n=>'<div class="tile '+(S.pal===n?'on':'')+'" data-pal="'+n+'"><div class="sw"><i style="background:'+palettes[n].light+'"></i><i style="background:'+palettes[n].dark+'"></i></div>'+n+'</div>').join('')+'</div>',
   Pieces:()=>'<div class="tiles">'+Object.keys(PIECES).map(k=>'<div class="tile '+(S.pieces===k?'on':'')+'" data-pc="'+k+'"><img src="'+pUrl(k,'wN')+'"><br>'+PIECES[k]+'</div>').join('')+'</div>',
-  Sound:()=>'<div class="row" data-k="sound">Sound effects <span class="ck '+(S.sound?'on':'')+'"></span></div><label class="row">Volume <input type="range" id="vol" min="0" max="1" step=".05" value="'+S.vol+'"></label><button class="btn" id="tst">Test sound</button>',
+  Sound:()=>'<div class="row" data-k="sound">Sound effects <span class="ck '+(S.sound?'on':'')+'"></span></div><label class="sound-volume">Volume <input type="range" id="vol" min="0" max="1" step=".05" value="'+S.vol+'"><span id="volValue">'+Math.round(S.vol*100)+'%</span></label><div class="sound-help">Choose a separate audio file for each event. Custom sounds are saved in this browser.</div><div class="sound-settings-list">'+SOUND_EVENTS.map(event=>'<div class="sound-setting"><div class="sound-setting-info"><b>'+event.label+'</b><small>'+escapeHtml(customSoundNames[event.key]||'Default sound')+'</small></div><div class="sound-setting-actions"><button class="btn" type="button" data-sound-upload="'+event.key+'">Choose</button><button class="btn" type="button" data-sound-preview="'+event.key+'">Preview</button><button class="btn" type="button" data-sound-reset="'+event.key+'" '+(customSoundNames[event.key]?'':'disabled')+'>Default</button></div><input class="sound-file-input" id="soundFile_'+event.key+'" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.webm" hidden></div>').join('')+'</div><div id="soundSaveStatus" class="sound-save-status"></div>',
   Preferences:()=>Object.keys(PREFS).map(k=>'<div class="row" data-k="'+k+'">'+PREFS[k]+' <span class="ck '+(S[k]?'on':'')+'"></span></div>').join(''),
   Effects:()=>'<h4>Capture effect</h4><div class="effect-options">'+[['none','None'],['sphere','Impact']].map(([v,n])=>'<button type="button" class="effect-choice '+(S.captureEffect===v?'on':'')+'" data-effect="'+v+'"><span class="effect-choice-title">'+n+'</span></button>').join('')+'</div>',
   Profile:()=>!me?'<div class="profile-login"><div>Log in to edit your profile.</div><button class="btn" id="profileLogin">Log in</button></div>':'<div class="profile-editor"><div class="profile-photo-row"><div class="profile-preview" id="profilePreview"></div><div class="profile-photo-actions"><button class="btn" id="choosePhoto" type="button">Choose picture</button><button class="btn" id="removePhoto" type="button">Remove</button><input id="profilePhotoInput" type="file" accept="image/png,image/jpeg,image/webp" hidden></div></div><label class="profile-field">Display name<input id="displayNameInput" type="text" maxlength="24" value="'+escapeHtml(me.displayName||me.name||'')+'" placeholder="Display name"></label><label class="profile-field">Flair<div class="profile-flair-row"><span id="countryFlagPreview" class="country-flag">'+flagEmoji(me.countryCode||'')+'</span><select id="profileCountry"><option value="">No flag</option>'+COUNTRY_CODES.map(code=>'<option value="'+code+'" '+((me.countryCode||'')===code?'selected':'')+'>'+flagEmoji(code)+' '+escapeHtml(countryName(code))+'</option>').join('')+'</select></div></label><div class="profile-save-row"><span id="profileSaveStatus" aria-live="polite"></span><button class="go" id="saveProfile" type="button">Save changes</button></div></div>'};
@@ -285,6 +294,12 @@ function drawSettings(){
 $id('sctl').onclick = e => {
  const kk=e.target.closest('[data-k]'); if(kk){ const k=kk.dataset.k; S[k]=!S[k]; save(); applyLook(); updateStatus(); drawSettings(); return; }
  const tabButton=e.target.closest('[data-tab]'); if(tabButton){tab=tabButton.dataset.tab;pendingProfilePhoto=null;drawSettings();return;}
+ const soundUpload=e.target.closest('[data-sound-upload]');
+ if(soundUpload){ const input=$id('soundFile_'+soundUpload.dataset.soundUpload); if(input) input.click(); return; }
+ const soundPreview=e.target.closest('[data-sound-preview]');
+ if(soundPreview){ sfx(soundPreview.dataset.soundPreview,true); return; }
+ const soundReset=e.target.closest('[data-sound-reset]');
+ if(soundReset){ resetCustomSound(soundReset.dataset.soundReset); return; }
  if(e.target.closest('#profileLogin')){ if(!cfgOk){alert('Add your Firebase config to enable accounts.');return;} openM('authM'); return; }
  if(e.target.closest('#choosePhoto')){ $id('profilePhotoInput').click(); return; }
  if(e.target.closest('#removePhoto')){ pendingProfilePhoto=''; setAvatar($id('profilePreview'),'',profileName(me)); const status=$id('profileSaveStatus'); if(status) status.textContent='Picture removed'; return; }
@@ -294,10 +309,16 @@ $id('sctl').onclick = e => {
  const t=e.target.closest('[data-pal],[data-pc]');
  if(t){ if(t.dataset.pal) S.pal=t.dataset.pal; else { S.pieces=t.dataset.pc; board.resize(); updateStatus(); }
   save(); applyLook(); drawSettings(); }
- if(e.target.id==='tst') sfx('capture');
 };
-$id('sctl').oninput = e => { if(e.target.id==='vol'){ S.vol=+e.target.value; save(); } };
+$id('sctl').oninput = e => { if(e.target.id==='vol'){ S.vol=+e.target.value; save(); const value=$id('volValue'); if(value) value.textContent=Math.round(S.vol*100)+'%'; } };
 $id('sctl').onchange = async e => {
+ if(e.target.id.startsWith('soundFile_')&&e.target.files&&e.target.files[0]){
+  const key=e.target.id.slice('soundFile_'.length), file=e.target.files[0];
+  try{ await saveCustomSound(key,file); if(tab==='Sound') drawSettings(); }
+  catch(err){ const status=$id('soundSaveStatus'); if(status) status.textContent=err&&err.message?err.message:'Could not save this sound.'; }
+  e.target.value='';
+  return;
+ }
  if(e.target.id==='profileCountry'){
   setCountryFlag($id('countryFlagPreview'),e.target.value);
   const status=$id('profileSaveStatus');
@@ -315,11 +336,102 @@ $id('sctl').onchange = async e => {
 };
 $id('gear').onclick = () => { drawSettings(); openM('setM'); };
 
-/* ---------- Sound (your mp3 files) ---------- */
-const AU={}; ['move','capture','notify'].forEach(n => AU[n]=new Audio(n+'.mp3'));
-const SND={move:'move',capture:'capture',check:'notify',end:'notify',match:'notify'};
-function sfx(k){ if(!S.sound) return; const a=AU[SND[k]].cloneNode(); a.volume=S.vol; a.play().catch(()=>{}); }
-const kindOf = san => san.includes('#')?'end':san.includes('+')?'check':san.includes('x')?'capture':'move';
+/* ---------- Custom sounds ---------- */
+const DEFAULT_SOUNDS={move:'move.mp3',capture:'capture.mp3',check:'notify.mp3',end:'notify.mp3',match:'notify.mp3',message:'notify.mp3',ui:''};
+const customSoundUrls=Object.create(null);
+const customSoundNames=Object.create(null);
+let soundDatabasePromise;
+function openSoundDatabase(){
+ if(!window.indexedDB) return Promise.reject(new Error('This browser does not support saved custom sounds.'));
+ if(soundDatabasePromise) return soundDatabasePromise;
+ soundDatabasePromise=new Promise((resolve,reject)=>{
+  const request=indexedDB.open('marsChessCustomSounds',1);
+  request.onupgradeneeded=()=>{ const database=request.result; if(!database.objectStoreNames.contains('sounds')) database.createObjectStore('sounds',{keyPath:'key'}); };
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error||new Error('Could not open sound storage.'));
+ });
+ return soundDatabasePromise;
+}
+async function readCustomSound(key){
+ const database=await openSoundDatabase();
+ return new Promise((resolve,reject)=>{
+  const request=database.transaction('sounds','readonly').objectStore('sounds').get(key);
+  request.onsuccess=()=>resolve(request.result||null);
+  request.onerror=()=>reject(request.error||new Error('Could not read saved sound.'));
+ });
+}
+async function writeCustomSound(record){
+ const database=await openSoundDatabase();
+ return new Promise((resolve,reject)=>{
+  const transaction=database.transaction('sounds','readwrite');
+  transaction.objectStore('sounds').put(record);
+  transaction.oncomplete=()=>resolve();
+  transaction.onerror=()=>reject(transaction.error||new Error('Could not save this sound.'));
+  transaction.onabort=()=>reject(transaction.error||new Error('Sound save was cancelled.'));
+ });
+}
+async function deleteCustomSound(key){
+ const database=await openSoundDatabase();
+ return new Promise((resolve,reject)=>{
+  const transaction=database.transaction('sounds','readwrite');
+  transaction.objectStore('sounds').delete(key);
+  transaction.oncomplete=()=>resolve();
+  transaction.onerror=()=>reject(transaction.error||new Error('Could not reset this sound.'));
+  transaction.onabort=()=>reject(transaction.error||new Error('Sound reset was cancelled.'));
+ });
+}
+async function saveCustomSound(key,file){
+ if(!SOUND_EVENTS.some(event=>event.key===key)) throw new Error('Unknown sound event.');
+ if(!file||(!String(file.type||'').startsWith('audio/')&&!/\.(mp3|wav|ogg|m4a|aac|webm)$/i.test(file.name||''))) throw new Error('Choose an audio file.');
+ if(file.size>10*1024*1024) throw new Error('Choose an audio file smaller than 10 MB.');
+ await writeCustomSound({key,name:file.name||'Custom sound',blob:file});
+ if(customSoundUrls[key]) URL.revokeObjectURL(customSoundUrls[key]);
+ customSoundUrls[key]=URL.createObjectURL(file);
+ customSoundNames[key]=file.name||'Custom sound';
+}
+async function resetCustomSound(key){
+ try{
+  await deleteCustomSound(key);
+  if(customSoundUrls[key]) URL.revokeObjectURL(customSoundUrls[key]);
+  delete customSoundUrls[key]; delete customSoundNames[key];
+  drawSettings();
+ }catch(err){ const status=$id('soundSaveStatus'); if(status) status.textContent=err&&err.message?err.message:'Could not reset this sound.'; }
+}
+async function loadCustomSounds(){
+ try{
+  await Promise.all(SOUND_EVENTS.map(async event=>{
+   const record=await readCustomSound(event.key);
+   if(record&&record.blob){
+    customSoundUrls[event.key]=URL.createObjectURL(record.blob);
+    customSoundNames[event.key]=record.name||'Custom sound';
+   }
+  }));
+  if(tab==='Sound'&&$id('setM').classList.contains('open')) drawSettings();
+ }catch(err){ console.warn('Custom sounds could not be loaded:',err); }
+}
+function sfx(k,force=false){
+ if(!S.sound&&!force) return;
+ const source=customSoundUrls[k]||DEFAULT_SOUNDS[k]||'';
+ if(!source) return;
+ const audio=new Audio(source);
+ audio.volume=S.vol;
+ audio.play().catch(()=>{});
+}
+function playMoveSound(move){
+ if(!move) return;
+ if(move.captured) sfx('capture');
+ const san=move.san||'';
+ if(san.includes('#')) sfx('end');
+ else if(san.includes('+')) sfx('check');
+ else if(!move.captured) sfx('move');
+}
+loadCustomSounds();
+document.addEventListener('click',e=>{
+ if(!S.sound||!customSoundUrls.ui) return;
+ const button=e.target.closest&&e.target.closest('button');
+ if(!button||button.disabled||button.matches('[data-sound-preview],[data-sound-upload],[data-sound-reset]')) return;
+ sfx('ui');
+},true);
 
 /* ---------- Game ---------- */
 const game = new Chess();
@@ -376,7 +488,7 @@ const board = Chessboard('board',{
  onSnapbackEnd:()=>dragEndFx(),
  onSnapEnd:()=>{dragEndFx(); board.position(game.fen()); updateStatus(); if(!online) afterMove();}
 });
-function commit(m){ moves.push(m.san); sfx(kindOf(m.san)); if(m.captured) playCaptureEffect(m.to); if(online) push(m); }
+function commit(m){ moves.push(m.san); playMoveSound(m); if(m.captured) playCaptureEffect(m.to); if(online) push(m); }
 let sel=null, queuedPremove=null;
 function premoveColor(){ return online?online.color:bot?bot.me:null; }
 function clearPremoveDisplay(){
@@ -617,12 +729,17 @@ function watch(id,color){
  unsubG=db.doc('games/'+id).onSnapshot(s=>{
   const g=s.data(); if(!g||!online) return;
   online.opp = color==='w' ? {n:g.blackName,e:g.blackElo,photo:g.blackPhoto||'',countryCode:g.blackCountry||''} : {n:g.whiteName,e:g.whiteElo,photo:g.whitePhoto||'',countryCode:g.whiteCountry||''};
-  renderChat(g.chat||[]);
+  const chatList=Array.isArray(g.chat)?g.chat:[];
+  const latestChat=chatList.length?chatList[chatList.length-1]:null;
+  const latestChatKey=latestChat?String(latestChat.uid||'')+':'+String(latestChat.ts||''):'';
+  if(online.chatLastSeen!==undefined&&latestChatKey&&latestChatKey!==online.chatLastSeen&&latestChat.uid!==user.uid) sfx('message');
+  online.chatLastSeen=latestChatKey;
+  renderChat(chatList);
   if(g.fen!==game.fen()){
    const replay=new Chess(game.fen());
    const lastMove=g.last?replay.move(g.last):null;
    game.load(g.fen); board.position(g.fen);
-   if(g.last){ moves.push(g.last); sfx(kindOf(g.last)); }
+   if(g.last){ moves.push(g.last); playMoveSound(lastMove||{san:g.last}); }
    if(lastMove&&lastMove.captured) playCaptureEffect(lastMove.to);
   }
    updateStatus();
@@ -1356,6 +1473,29 @@ table.sm td b { font-weight:500 !important; }
  if(icon) icon.addEventListener('error',()=>{ icon.style.display='none'; const fallback=icon.nextElementSibling; if(fallback) fallback.style.display='block'; });
 })();
 </script>
+
+<style>
+.sound-volume { display:flex; align-items:center; gap:12px; color:#d3d0ca; font-size:13px; }
+.sound-volume input { flex:1; min-width:0; }
+#volValue { width:38px; text-align:right; color:#aaa69f; font-size:12px; font-variant-numeric:tabular-nums; }
+.sound-help { color:#918d85; font-size:12px; line-height:1.45; }
+.sound-settings-list { display:grid; gap:8px; }
+.sound-setting { display:grid; grid-template-columns:minmax(90px,1fr) auto; align-items:center; gap:9px; padding:9px 0; border-bottom:1px solid #37352f; }
+.sound-setting:last-child { border-bottom:0; }
+.sound-setting-info { display:grid; gap:3px; min-width:0; }
+.sound-setting-info b { color:#e3e0da; font-size:13px; font-weight:500 !important; }
+.sound-setting-info small { color:#8f8b83; font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:190px; }
+.sound-setting-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:5px; }
+.sound-setting-actions .btn { padding:7px 8px; font-size:11px; }
+.sound-setting-actions .btn:disabled { opacity:.4; cursor:default; }
+.sound-save-status { min-height:0; color:#e99c94; font-size:11px; }
+.sound-save-status:empty { display:none; }
+@media(max-width:520px) {
+ .sound-setting { grid-template-columns:1fr; gap:7px; }
+ .sound-setting-actions { justify-content:flex-start; }
+ .sound-setting-info small { max-width:100%; }
+}
+</style>
 
 <style>
 #chatCard { gap:11px; }
