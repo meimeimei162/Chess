@@ -129,13 +129,13 @@ $id('graph').onclick=e=>{ if(!done()) return; const r=$id('graph').getBoundingCl
 const xy=sq=>{ let f=sq.charCodeAt(0)-97, r=8-+sq[1]; if(board.orientation()==='black'){ f=7-f; r=7-r; } return [f*100+50,r*100+50]; };
 const badge=(sq,color,text)=>{ const [x,y]=xy(sq), bx=Math.min(x+40,778), by=Math.max(y-40,22);
  return '<circle cx="'+bx+'" cy="'+by+'" r="22" fill="'+color+'"/><text x="'+bx+'" y="'+(by+9)+'" text-anchor="middle" font-size="25" font-weight="900" fill="#fff">'+text+'</text>'; };
-function arrow(m){
+function arrow(m,col='#ffaa00'){
  const [x1,y1]=xy(m.slice(0,2)), [x2,y2]=xy(m.slice(2,4)), dx=x2-x1, dy=y2-y1;
  const knight=Math.abs(dx*dy)===20000;
  const corner=knight?(Math.abs(dx)>Math.abs(dy)?[x2,y1]:[x1,y2]):null;
  const [px,py]=corner||[x1,y1], len=Math.hypot(x2-px,y2-py), ux=(x2-px)/len, uy=(y2-py)/len;
  const bx=x2-ux*40, by=y2-uy*40;
- return '<g opacity=".8" fill="#ffaa00"><path d="M'+x1+' '+y1+(corner?' L'+corner.join(' '):'')+' L'+bx+' '+by+'" fill="none" stroke="#ffaa00" stroke-width="22"/><path d="M'+x2+' '+y2+' L'+(bx-uy*27)+' '+(by+ux*27)+' L'+(bx+uy*27)+' '+(by-ux*27)+'Z"/></g>';
+ return '<g opacity=".8" fill="'+col+'"><path d="M'+x1+' '+y1+(corner?' L'+corner.join(' '):'')+' L'+bx+' '+by+'" fill="none" stroke="'+col+'" stroke-width="22"/><path d="M'+x2+' '+y2+' L'+(bx-uy*27)+' '+(by+ux*27)+' L'+(bx+uy*27)+' '+(by-ux*27)+'Z"/></g>';
 }
 
 function captured(n){
@@ -163,6 +163,8 @@ function paint(){
  if(n===moves.length&&g.in_checkmate()){
   const b=g.board(); b.forEach((row,r)=>row.forEach((p,f)=>{ if(p&&p.type==='k') svg+=badge('abcdefgh'[f]+(8-r),p.color===g.turn()?'#e02828':'#81b64c',p.color===g.turn()?'#':'\u265B'); }));
  }
+ if(hint&&hint.n===moves.length&&!review) svg+=arrow(hint.m,'#81b64c');
+ autosave();
  $id('ovl').innerHTML=svg;
  const bar=$id('evbar'); bar.classList.toggle('flip',board.orientation()==='black');
  const v=ok?whiteCp(n):0;
@@ -249,5 +251,55 @@ $id('botGo').onclick=()=>{
  bot={n:b[0]+' (bot)',e:b[1],skill:b[2],depth:b[3],me:me_,c:me_==='w'?'b':'w'};
  board.orientation(me_==='w'?'white':'black'); updateStatus(); if(bot.c==='w') botMove();
 };
+
+/* more features: promotion choice, hint, shortcuts, bot record, boards, autosave */
+let hint=null, promo='q';
+Object.assign(palettes,{'Blue Slate':{dark:'#4b7399',light:'#eae9d2'},'Purple':{dark:'#8476ba',light:'#efefef'},'Gray':{dark:'#8b8b8b',light:'#e2e2e2'},'Rose':{dark:'#c2776f',light:'#f2dcd2'},'Midnight':{dark:'#3e5470',light:'#8ea3bd'},'Mint':{dark:'#5fa88a',light:'#d6eadf'}});
+polish.textContent+=`.tools #promoSel{grid-column:span 2}.rec{font-size:12px;color:#8f8b83}`;
+$id('pgnB').parentNode.insertAdjacentHTML('beforeend','<button class="sec" id="hintB">Hint</button><div id="promoSel"></div>');
+dd($id('promoSel'),['Promote to Queen','Promote to Rook','Promote to Bishop','Promote to Knight'],0,v=>{ promo='qrbn'[v]; });
+const gm=game.move.bind(game);
+game.move=(m,o)=>{
+ if(m&&typeof m==='object'&&m.promotion==='q'&&promo!=='q'){ const mine=online?online.color:bot?bot.me:null; if(!mine||mine===game.turn()) m={...m,promotion:promo}; }
+ return gm(m,o);
+};
+const tools0=tools;
+tools=()=>{ tools0(); $id('hintB').classList.toggle('hide',!!online||review||botBusy||ended||game.game_over()||(bot&&game.turn()!==bot.me)); };
+$id('hintB').onclick=async e=>{
+ if(online||review||botBusy||game.game_over()) return;
+ const n=moves.length, btn=e.currentTarget; btn.textContent='Thinking\u2026';
+ const r=await ask(game.fen(),{depth:12}); btn.textContent='Hint';
+ if(r&&r.best&&moves.length===n){ hint={m:r.best,n}; paint(); }
+};
+addEventListener('keydown',e=>{
+ if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey) return;
+ if(e.key==='Escape') document.querySelectorAll('.modal.open').forEach(m=>m.classList.remove('open'));
+ const k={f:'flipB',u:'undoB',h:'hintB',c:'pgnB'}[e.key.toLowerCase()], b=k&&$id(k);
+ if(b&&!b.classList.contains('hide')) b.click();
+});
+const REC='chessBotRecord', rec=()=>{ try{ return JSON.parse(localStorage.getItem(REC))||{w:0,l:0,d:0}; }catch(e){ return {w:0,l:0,d:0}; } };
+$id('botRow').insertAdjacentHTML('afterend','<div class="rec" id="rec"></div>');
+const showRec=()=>{ const r=rec(); $id('rec').textContent=(r.w+r.l+r.d)?'Record vs bots: '+r.w+'W \u00b7 '+r.l+'L \u00b7 '+r.d+'D':''; };
+showRec();
+const end2=showEnd;
+showEnd=(t,s,win)=>{
+ if(bot&&!online){ const r=rec(); r[win?'w':t==='You lost'?'l':'d']++; try{ localStorage.setItem(REC,JSON.stringify(r)); }catch(e){} showRec(); }
+ end2(t,s,win);
+};
+function autosave(){
+ if(online||review) return;
+ try{
+  if(!ended&&moves.length&&!game.game_over()) localStorage.setItem('chessSave',JSON.stringify({moves,bot,o:board.orientation()}));
+  else localStorage.removeItem('chessSave');
+ }catch(e){}
+}
+try{
+ const sv=JSON.parse(localStorage.getItem('chessSave')||'null');
+ if(sv&&sv.moves&&sv.moves.length){
+  game.reset(); sv.moves.forEach(m=>{ if(!game.move(m)) throw 0; });
+  moves=sv.moves; bot=sv.bot||null; board.orientation(sv.o||'white'); board.position(game.fen());
+  if(bot&&game.turn()===bot.c) setTimeout(botMove,300);
+ }
+}catch(e){ game.reset(); moves=[]; bot=null; board.position('start'); }
 board.resize(); updateStatus();
 })();
