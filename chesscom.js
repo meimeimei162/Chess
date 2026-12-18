@@ -34,6 +34,11 @@ body.rv #moves{grid-template-columns:34px 1fr 1fr;max-height:36vh;gap:1px 6px;fo
 #nav{display:none;grid-template-columns:repeat(5,1fr);gap:6px}#nav button{font-size:18px;padding:12px 0}
 body.rv #graph{display:block}body.rv #nav{display:grid}
 #rvPrev,#rvNext{display:none}
+#moves i.ic{color:#fff;font-size:11px}
+body.rv #panel{padding:12px 14px}body.rv #rv{padding-top:0}body.rv #moves{max-height:30vh}
+body.rv .col{width:min(100%,calc(100vh - 170px),760px)}
+body.rv main{justify-content:flex-end;padding:12px 24px}
+#nav svg{width:18px;height:18px;fill:currentColor;vertical-align:middle}
 @media(max-width:1000px){body.rv .app{grid-template-columns:1fr}body.rv .col{width:min(100%,88vw)}}`;
 document.head.appendChild(css);
 
@@ -75,13 +80,14 @@ coach.className='coach'; coach.innerHTML='<div class="bubble"></div>';
 note.before(coach); coach.lastChild.append(note);
 coach.insertAdjacentHTML('afterend','<div class="duo"><button class="sec" id="explain">\u{1F4A1} Explain</button><button class="go" id="next">\u2192 Next</button></div>');
 const det=document.createElement('details'); det.innerHTML='<summary>Accuracy and move counts</summary>';
-$id('rvSum').before(det); det.append($id('rvSum'));
-$id('moves').insertAdjacentHTML('afterend','<svg id="graph" viewBox="0 0 400 80" preserveAspectRatio="none"></svg><div id="nav">'+['\u23EE','\u25C0','\u25B6','\u25B6\u25B6','\u23ED'].map((t,i)=>'<button class="sec" data-n="'+i+'" aria-label="'+['First','Previous','Play','Next','Last'][i]+'">'+(i===3?'\u203A':t)+'</button>').join('')+'</div>');
+rv.append(det); det.append($id('rvSum'));
+const NAV=[['First','M5 5h3v14H5zM19 5v14L9 12z'],['Previous','M17 5v14L7 12z'],['Play','M8 5v14l11-7z'],['Next','M7 5v14l10-7z'],['Last','M5 5v14l10-7zM16 5h3v14h-3z']];
+$id('moves').insertAdjacentHTML('afterend','<svg id="graph" viewBox="0 0 400 80" preserveAspectRatio="none"></svg><div id="nav">'+NAV.map(([name,d],i)=>'<button class="sec" data-n="'+i+'" aria-label="'+name+'"><svg viewBox="0 0 24 24"><path d="'+d+'"/></svg></button>').join('')+'</div>');
 
 let timer=null;
 const stop=()=>{ clearInterval(timer); timer=null; };
 $id('nav').onclick=e=>{
- const n=e.target.dataset.n; if(n===undefined||!review) return;
+ const n=e.target.closest('[data-n]')?.dataset.n; if(n===undefined||!review) return;
  if(n==='2'){ if(timer) return stop(); if(rvI>=moves.length) viewPly(0); timer=setInterval(()=>{ if(!review||rvI>=moves.length) return stop(); viewPly(rvI+1); },900); return; }
  stop(); viewPly([0,rvI-1,0,rvI+1,moves.length][n]);
 };
