@@ -164,7 +164,7 @@ function paint(){
   const b=g.board(); b.forEach((row,r)=>row.forEach((p,f)=>{ if(p&&p.type==='k') svg+=badge('abcdefgh'[f]+(8-r),p.color===g.turn()?'#e02828':'#81b64c',p.color===g.turn()?'#':'\u265B'); }));
  }
  if(hint&&hint.n===moves.length&&!review) svg+=arrow(hint.m,'#81b64c');
- autosave();
+ autosave(); details();
  $id('ovl').innerHTML=svg;
  const bar=$id('evbar'); bar.classList.toggle('flip',board.orientation()==='black');
  const v=ok?whiteCp(n):0;
@@ -301,5 +301,35 @@ try{
   if(bot&&game.turn()===bot.c) setTimeout(botMove,300);
  }
 }catch(e){ game.reset(); moves=[]; bot=null; board.position('start'); }
+
+/* real flag images (Windows has no flag emoji) */
+polish.textContent+=`.country-flag img{display:block;height:14px;width:auto;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+#countryFlagPreview img{height:20px}.country-flag{font-size:12px;color:#a7a39d}
+#openLine{font-size:12px;color:#a7a39d;display:flex;justify-content:space-between;gap:8px}#openLine:empty{display:none}`;
+flagEmoji=()=>'';
+setCountryFlag=(el,code)=>{
+ if(!el) return;
+ const v=String(code||'').toUpperCase();
+ el.replaceChildren(); el.title=v?countryName(v):'';
+ el.setAttribute('aria-label',v?countryName(v)+' flag':'No country selected');
+ if(!/^[A-Z]{2}$/.test(v)) return;
+ const img=new Image(), c=v.toLowerCase();
+ img.alt=''; img.src='https://flagcdn.com/w40/'+c+'.png'; img.srcset='https://flagcdn.com/w80/'+c+'.png 2x';
+ img.onerror=()=>{ el.replaceChildren(); el.textContent=v; };
+ el.appendChild(img);
+};
+if(typeof drawAcct==='function') drawAcct();
+
+/* opening name and move count above the move list */
+$id('moves').insertAdjacentHTML('beforebegin','<div id="openLine"></div>');
+function details(){
+ const n=review?rvI:moves.length; let name='', best=0;
+ for(const [k,line] of Object.entries(BOOK)){
+  const l=line.split(' '); let i=0; while(i<l.length&&i<n&&moves[i]===l[i]) i++;
+  if(i>=2&&i>best){ best=i; name=k; }
+ }
+ const turn=Math.floor(n/2)+1;
+ $id('openLine').innerHTML=moves.length?'<span>'+(name||'')+'</span><span>'+n+' / '+moves.length+' moves</span>':'';
+}
 board.resize(); updateStatus();
 })();
