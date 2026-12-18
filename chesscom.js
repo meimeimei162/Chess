@@ -41,6 +41,33 @@ body.rv main{justify-content:flex-end;padding:12px 24px}
 #nav svg{width:18px;height:18px;fill:currentColor;vertical-align:middle}
 @media(max-width:1000px){body.rv .app{grid-template-columns:1fr}body.rv .col{width:min(100%,88vw)}}`;
 document.head.appendChild(css);
+/* site-wide polish */
+const polish=document.createElement('style');
+polish.textContent=`
+#side{border:0;padding:16px 10px}.logo{font-weight:700}
+.nv{font-size:14px;font-weight:600;padding:11px 12px;border-radius:6px}
+body:not(.rv) #panel{background:#262522;padding:14px}
+.pcard{border-bottom-color:#3c3a37}
+button{cursor:pointer}
+.go,.sec,.btn,.ddb,.nv,.tile,.effect-choice,.tabs button{border-radius:6px;transition:background .18s,filter .18s,border-color .18s,color .18s,transform .12s!important}
+.sec,.btn,.ddb{background:#3c3a37;border:0;font-weight:600}.sec:hover,.btn:hover,.ddb:hover{background:#4b4845}
+.go{background:#81b64c;font-weight:700;font-size:15px;box-shadow:0 3px 0 #5d8a35!important}
+.go:active{transform:translateY(2px)!important;box-shadow:0 1px 0 #5d8a35!important}
+.sec:active,.btn:active,.nv:active,.tile:active{transform:scale(.97)!important}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #81b64c;outline-offset:2px}
+#botRow .dd{min-width:0}
+.modal.open{animation:fade .2s ease!important}.modal.open .card{animation:rise .24s ease-out!important}
+.card{border:0;border-radius:12px;background:#262522}
+.card input,.card select,#chatInput{border-radius:6px;border-color:#48453f}
+.tile,.effect-choice{background:#34322f;border:2px solid transparent}.tile.on,.effect-choice.on{border-color:#81b64c}
+.chat-messages,.chat-message{border:0;border-radius:8px}
+.bubble,#graph,#evbar{border-radius:8px}
+#moves{scroll-behavior:smooth;scrollbar-width:thin;scrollbar-color:#55524d transparent}
+#moves span{border-radius:4px;transition:background .15s}
+#ovl>*{animation:fade .2s ease}
+*{scrollbar-width:thin;scrollbar-color:#55524d transparent}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}`;
+document.head.appendChild(polish);
 
 /* undo the brown board the earlier version saved */
 if(S.pal==='Chess.com Brown'){ S.pal='Classic Green'; save(); applyLook(); }
