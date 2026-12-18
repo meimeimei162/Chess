@@ -142,7 +142,7 @@ function captured(n){
  const g=new Chess(), got={w:[],b:[]}, val={p:1,n:3,b:3,r:5,q:9}, sym={p:'\u265F',n:'\u265E',b:'\u265D',r:'\u265C',q:'\u265B'};
  for(let i=0;i<n;i++){ const m=g.move(moves[i]); if(m&&m.captured) got[m.color].push(m.captured); }
  const total=c=>got[c].reduce((a,p)=>a+val[p],0), diff=total('w')-total('b');
- const bottom=board.orientation()==='white'?'w':'b';
+ const bottom=(!online&&!bot)?'w':board.orientation()==='white'?'w':'b';
  [['b',bottom],['t',bottom==='w'?'b':'w']].forEach(([p,c])=>{
   const lead=c==='w'?diff:-diff;
   $id(p+'c').innerHTML=got[c].sort((a,b)=>val[a]-val[b]).map(x=>sym[x]).join('')+(lead>0?'<small>+'+lead+'</small>':'');
@@ -153,7 +153,7 @@ let wasRv=false;
 function paint(){
  if(review!==wasRv){ wasRv=review; if(!review) stop(); setTimeout(()=>{ board.resize(); updateStatus(); if(review) viewPly(rvI); },0); }
  const n=review?rvI:moves.length, ok=done();
- captured(n);
+ captured(n); tools();
  let svg='';
  const g=new Chess(); let last=null; for(let i=0;i<n;i++) last=g.move(moves[i]);
  if(ok){
@@ -214,5 +214,40 @@ const restyle=()=>notes.querySelectorAll(':scope > path[marker-end]').forEach(p=
 });
 if(notes){ new MutationObserver(restyle).observe(notes,{childList:true}); restyle(); }
 addEventListener('resize',paint);
+board.resize(); updateStatus();
+
+/* game tools: flip, undo, copy PGN, choose bot colour */
+polish.textContent+=`.col{display:flex;flex-direction:column}.col.flipped>.pbar:last-child{order:0}.col.flipped>.bwrap{order:1}.col.flipped>.pbar:first-child{order:2}
+.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tools .sec{padding:9px 6px;font-size:13px}
+#botRow{flex-wrap:wrap}#botRow .dd{min-width:110px}`;
+$id('game').insertAdjacentHTML('beforeend','<div class="tools"><button class="sec" id="flipB">Flip board</button><button class="sec" id="undoB">Undo move</button><button class="sec" id="pgnB">Copy PGN</button></div>');
+function tools(){
+ const fixed=!online&&!bot, col=document.querySelector('.col');
+ col.classList.toggle('flipped',fixed&&board.orientation()==='black');
+ $id('flipB').classList.toggle('hide',!fixed||review);
+ $id('undoB').classList.toggle('hide',!!online||review||moves.length<(bot?2:1)||botBusy);
+ $id('pgnB').classList.toggle('hide',!moves.length);
+}
+$id('flipB').onclick=()=>{ board.flip(); updateStatus(); };
+$id('undoB').onclick=()=>{
+ if(online||review||botBusy||!moves.length) return;
+ game.undo(); moves.pop();
+ if(bot&&game.turn()!==bot.me&&moves.length){ game.undo(); moves.pop(); }
+ ended=false; endText=''; queuedPremove=null; sel=null; clearPremoveDisplay(); clearDots(); cls=[];
+ $id('endM').classList.remove('open'); $id('rvBtn').classList.add('hide');
+ board.position(game.fen()); updateStatus();
+};
+$id('pgnB').onclick=async e=>{
+ const g=new Chess(); moves.forEach(m=>g.move(m)); const text=g.pgn({max_width:80}), btn=e.currentTarget;
+ try{ await navigator.clipboard.writeText(text); btn.textContent='Copied'; setTimeout(()=>btn.textContent='Copy PGN',1400); }
+ catch(err){ prompt('Copy this PGN',text); }
+};
+const colSel=document.createElement('div'); colSel.id='botCol'; $id('botGo').before(colSel); dd(colSel,['Random colour','Play White','Play Black'],0);
+$id('botGo').onclick=()=>{
+ if(online||unsubQ) return; const b=BOTS[$id('botSel').value]; newLocal();
+ const pick=+colSel.value, me_=pick===1?'w':pick===2?'b':(Math.random()<.5?'w':'b');
+ bot={n:b[0]+' (bot)',e:b[1],skill:b[2],depth:b[3],me:me_,c:me_==='w'?'b':'w'};
+ board.orientation(me_==='w'?'white':'black'); updateStatus(); if(bot.c==='w') botMove();
+};
 board.resize(); updateStatus();
 })();
